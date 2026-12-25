@@ -1,0 +1,28 @@
+OBSIDIAN SAMPLES
+
+THE APP
+  Double-click "Obsidian Samples.exe". Put it anywhere you like.
+  Windows may say "Windows protected your PC" because the app isn't signed:
+  press "More info", then "Run anyway".
+
+THE PLUGIN (Cubase and others)
+  1. Close Cubase.
+  2. Right-click install.bat and choose "Run as administrator".
+  3. Start Cubase and add an instrument track with "Obsidian Samples".
+
+YOUR SAMPLES
+  A folder called "Samples" on your desktop is found by itself. For any other
+  folder: press "Add my samples", or drop the folder on the window.
+  Your files are only read. They are never moved, renamed or changed.
+
+GOOD TO KNOW
+  Click a sound to hear it, drag it into your project.
+  Up / Down        next and previous sound
+  Space            play and stop
+  Right / Left     open and close the parts of a loop
+  F                favourite
+  Ctrl+F           search
+  Ctrl or Shift + click picks several sounds, then drag them together.
+
+  Favourites, folders and settings are shared by the app and the plugin.
+  They live in  %APPDATA%\Obsidian Samples
