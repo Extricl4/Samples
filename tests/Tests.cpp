@@ -125,7 +125,7 @@ static void testLibrary (const File& dir, const File& tmp)
 
 static void testPrefs()
 {
-    say ("Favourites and folders"); { Prefs p; p.setFav ("a/b.wav", true); p.setFav ("p|Pack", true); p.folders.push_back ({ "f1", "My beat", { "a/b.wav", "c.wav" } }); p.tempo = 97.5; p.roots.add ("/x"); p.changed(); p.saveNow(); }
+    say ("Favourites and folders"); Library::dataFolder().getChildFile ("settings.json").deleteFile(); { Prefs p; p.setFav ("a/b.wav", true); p.setFav ("p|Pack", true); p.folders.push_back ({ "f1", "My beat", { "a/b.wav", "c.wav" } }); p.tempo = 97.5; p.roots.add ("/x"); p.changed(); p.saveNow(); }
     { Prefs p; check (p.isFav ("a/b.wav") && p.isFav ("p|Pack") && ! p.isFav ("c.wav"), "favourites are kept"); check (p.folders.size() == 1 && p.folders[0].name == "My beat" && p.folders[0].sounds.size() == 2, "folders are kept"); check (p.tempo == 97.5 && p.roots.size() == 1, "settings are kept"); }
     Library::dataFolder().getChildFile ("settings.json").replaceWithText ("{ broken"); { Prefs p; check (p.folders.empty(), "a broken settings file does no harm"); }
 }
