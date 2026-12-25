@@ -388,7 +388,7 @@ public:
     int groupOf (int id) const override { return id >= packBase ? -1 - id % 1000 : 0; }
     // packs you starred come first
     void sortPacks() { packs.clear(); auto& c = *ui.where.all; std::vector<std::tuple<int, String, String>> p; for (int i = 0; i < c.packs.size(); ++i) p.push_back ({ ui.prefs.isFav ("p|" + c.packs[i]) ? 0 : 1, c.packNames[i], c.packs[i] }); std::sort (p.begin(), p.end(), [] (auto& a, auto& b) { return std::get<0> (a) != std::get<0> (b) ? std::get<0> (a) < std::get<0> (b) : std::get<1> (a).compareNatural (std::get<1> (b)) < 0; }); for (auto& x : p) packs.push_back ({ std::get<2> (x), std::get<1> (x) }); }
-    void open() { age = 0; scroll = 0; lights.clear(); sortPacks(); num.setText (String (ui.prefs.tempo, std::abs (ui.prefs.tempo - std::round (ui.prefs.tempo)) < 0.005 ? 0 : 2), false); setVisible (true); toFront (false); layout(); }
+    void open() { age = 0; scroll = 0; lights.clear(); slides.clear(); sortPacks(); num.setText (String (ui.prefs.tempo, std::abs (ui.prefs.tempo - std::round (ui.prefs.tempo)) < 0.005 ? 0 : 2), false); setVisible (true); toFront (false); layout(); }
     void resized() override { if (isVisible()) layout(); }
     void layout()
     {
