@@ -29,7 +29,7 @@ private:
         explicit Window (ObsidianSamplesApp& a) : DocumentWindow ("Obsidian Samples", look::sidebar, allButtons), app (a)
         {
             auto* v = new MainView ({ *a.shared, a.player, false, {}, [&a] { return a.device(); }, [&a] (PopupMenu& m) { a.deviceMenu (m); } }); setUsingNativeTitleBar (true); setContentOwned (v, true); setResizable (true, false); setResizeLimits (MainView::minWidth, MainView::minHeight, 10000, 10000);
-            if (! restoreWindowStateFromString (a.shared->prefs.window)) { Rectangle<int> room (1240, 800); if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) room = d->userBounds.reduced (20, 30); centreWithSize (jmin (1240, room.getWidth()), jmin (800, room.getHeight())); } setVisible (true); dark(); v->grabKeyboardFocus();
+            if (! restoreWindowStateFromString (a.shared->prefs.window)) { juce::Rectangle<int> room (1240, 800); if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay()) room = d->userBounds.reduced (20, 30); centreWithSize (jmin (1240, room.getWidth()), jmin (800, room.getHeight())); } setVisible (true); dark(); v->grabKeyboardFocus();
         }
         void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }
         MainView& main() { return *static_cast<MainView*> (getContentComponent()); }
