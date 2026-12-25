@@ -43,9 +43,9 @@ public:
     juce::StringArray dragged; bool dragging = false, dropHint = false, hop = false; juce::String hot, flash; double flashUntil = 0, clock = 0; int opened = 0;
     std::unique_ptr<Side> side; std::unique_ptr<Top> top; std::unique_ptr<Words> words; std::unique_ptr<List> list; std::unique_ptr<Deck> deck; std::unique_ptr<Pop> pop; std::unique_ptr<Tip> tip;
     int spotIn(); void showMenu (juce::PopupMenu, juce::Rectangle<int> under, std::function<void (int)>);
-    bool testing = false;
+    bool testing = false, noSound = false;             // noSound: nobody is asking the player for sound
 private:
-    void changeListenerCallback (juce::ChangeBroadcaster*) override; void takeSounds(); void pickFirst(); void lookAhead();
-    look::Theme theme; int endings = 0, shapes = 0; double nextAt = 0; double last = 0; std::unique_ptr<juce::FileChooser> chooser; juce::String goTo; juce::VBlankAttachment screen;
+    bool restart = false; void changeListenerCallback (juce::ChangeBroadcaster*) override; void takeSounds(); void pickFirst(); void lookAhead();
+    look::Theme theme; int endings = 0, shapes = 0, pulse = 0; double nextAt = 0, pulseAt = 0; double last = 0; std::unique_ptr<juce::FileChooser> chooser; juce::String goTo; juce::VBlankAttachment screen;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainView)
 };

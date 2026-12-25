@@ -18,6 +18,7 @@ public:
     bool playing() const { return showing; }
     double position() const { return where; }         // 0..1
     double length() const { return seconds; }         // as it is heard
+    int pulse() const { return calls; }               // goes up whenever sound is being asked for
     int finished() const { return ends; }             // goes up each time a sound reaches its end by itself
 
     struct Host { bool running = false, valid = false; double bpm = 0, beat = 0; };
@@ -30,6 +31,6 @@ private:
     void run() override; void make (Order); void throwAway();
     juce::CriticalSection lock; std::unique_ptr<Order> next; Order last; std::vector<juce::File> warm; std::atomic<int> ticket { 0 };
     std::atomic<Voice*> incoming { nullptr }; std::array<Voice*, 6> voices {}; std::array<std::atomic<Voice*>, 32> bin;
-    std::atomic<bool> showing { false }, halt { false }, again { false }; std::atomic<double> where { 0 }, seconds { 0 }, hostBpm { 0 }, hostBeat { 0 }, hostTime { 0 }; std::atomic<bool> hostRuns { false }; std::atomic<int> ends { 0 };
+    std::atomic<bool> showing { false }, halt { false }, again { false }; std::atomic<double> where { 0 }, seconds { 0 }, hostBpm { 0 }, hostBeat { 0 }, hostTime { 0 }; std::atomic<bool> hostRuns { false }; std::atomic<int> ends { 0 }, calls { 0 };
     std::atomic<float> volume { 0.8f }; float gain = 0.0f; double sampleRate = 48000; int blockSize = 512; double expectBeat = -1; juce::int64 clock = 0;
 };

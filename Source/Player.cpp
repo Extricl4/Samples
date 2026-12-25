@@ -121,7 +121,7 @@ void Player::make (Order o)
 
 void Player::process (AudioBuffer<float>& out, const Host& h)
 {
-    const int n = out.getNumSamples(); const double rate = sampleRate; auto toBin = [&] (Voice* v) { for (auto& b : bin) { Voice* none = nullptr; if (b.compare_exchange_strong (none, v)) return true; } return false; };
+    ++calls; const int n = out.getNumSamples(); const double rate = sampleRate; auto toBin = [&] (Voice* v) { for (auto& b : bin) { Voice* none = nullptr; if (b.compare_exchange_strong (none, v)) return true; } return false; };
     // where the song is, and whether it jumped
     if (h.valid) { hostBpm = h.bpm; hostBeat = h.beat; hostTime = Time::getMillisecondCounterHiRes() * 0.001; const bool was = hostRuns; hostRuns = h.running; const bool jumped = h.running && (! was || (expectBeat >= 0 && std::abs (h.beat - expectBeat) > 0.06)); expectBeat = h.running ? h.beat + n / rate * h.bpm / 60.0 : -1; if (jumped) for (auto* v : voices) if (v != nullptr && v->matched && ! v->leaving && v->startBeat < h.beat + 0.25) again = true; }
     else { hostBpm = 0; hostRuns = false; }

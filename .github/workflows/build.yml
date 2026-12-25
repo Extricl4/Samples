@@ -55,28 +55,11 @@ jobs:
           Get-Content pluginval-log.txt -Tail 15
           exit $code
 
-      - name: Start the real app and take a picture
-        if: always()
+      - name: Use the real app with a real mouse
         shell: pwsh
         run: |
-          $exe = "build/ObsidianSamples_artefacts/Release/Standalone/Obsidian Samples.exe"
-          if (Test-Path $exe) {
-            New-Item -ItemType Directory -Force "$env:APPDATA/Obsidian Samples" | Out-Null
-            $root = (Resolve-Path "made/Samples").Path.Replace('\','\\')
-            Set-Content "$env:APPDATA/Obsidian Samples/settings.json" "{ ""samples"": [ ""$root"" ] }"
-            $p = Start-Process $exe -PassThru
-            Start-Sleep 12
-            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-            [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-            New-Item -ItemType Directory -Force pictures | Out-Null
-            $i.Save("$pwd/pictures/real-app.png")
-            if ($p.HasExited) { "The app stopped with code $($p.ExitCode)" | Tee-Object -Append test-log.txt; exit 1 }
-            "The app runs: $([math]::Round($p.WorkingSet64/1MB)) MB memory" | Tee-Object -Append test-log.txt
-            $p.CloseMainWindow() | Out-Null
-            if (-not $p.WaitForExit(8000)) { "The app did not close" | Tee-Object -Append test-log.txt; $p.Kill(); exit 1 }
-          }
+          powershell -STA -ExecutionPolicy Bypass -File tests/drag.ps1 -exe "build/ObsidianSamples_artefacts/Release/Standalone/Obsidian Samples.exe" -root "made/Samples" 2>&1 | Tee-Object mouse-log.txt
+          exit $LASTEXITCODE
 
       - name: Pack it
         if: always()
@@ -109,7 +92,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir pub
-          for f in ObsidianSamples-Windows.zip build-log.txt test-log.txt pluginval-log.txt pictures pictures-plugin; do [ -e "$f" ] && cp -r "$f" pub/; done
+          for f in ObsidianSamples-Windows.zip build-log.txt test-log.txt pluginval-log.txt mouse-log.txt pictures pictures-plugin; do [ -e "$f" ] && cp -r "$f" pub/; done
           echo "commit ${{ github.sha }} status ${{ job.status }}" > pub/BUILD_INFO.txt
           cd pub
           git init -q

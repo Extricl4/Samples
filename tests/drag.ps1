@@ -1,0 +1,50 @@
+# Uses the real app with a real mouse on Windows: clicks, scrolls, drags a sound out to
+# another program, and drags one onto Favourites.
+param([string]$exe, [string]$root)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class M {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref P p);
+  public struct R { public int L, T, Rt, B; } public struct P { public int X, Y; }
+}
+"@
+[M]::SetProcessDPIAware() | Out-Null
+$data = "$env:APPDATA/Obsidian Samples"; New-Item -ItemType Directory -Force $data, pictures | Out-Null
+$r = (Resolve-Path $root).Path.Replace('\', '\\')
+Set-Content "$data/settings.json" "{ ""samples"": [ ""$r"" ], ""window"": ""0 40 780 640"" }"
+$got = "$pwd\dropped.txt"; if (Test-Path $got) { Remove-Item $got }
+$form = @"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+`$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Pretend project'; `$f.StartPosition = 'Manual'; `$f.Location = '800,60'; `$f.Size = '210,400'; `$f.TopMost = `$true; `$f.AllowDrop = `$true
+`$f.Add_DragEnter({ if (`$_.Data.GetDataPresent('FileDrop')) { `$_.Effect = 'Copy' } })
+`$f.Add_DragDrop({ `$_.Data.GetData('FileDrop') | Out-File -Append '$got' })
+[System.Windows.Forms.Application]::Run(`$f)
+"@
+Set-Content receiver.ps1 $form
+$rec = Start-Process powershell -ArgumentList '-STA', '-ExecutionPolicy', 'Bypass', '-File', "$pwd\receiver.ps1" -PassThru
+$app = Start-Process $exe -PassThru; Start-Sleep 12; $app.Refresh()
+function Shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$pwd/pictures/$n.png") }
+$h = $app.MainWindowHandle; [M]::SetForegroundWindow($h) | Out-Null; $o = New-Object M+P; [M]::ClientToScreen($h, [ref]$o) | Out-Null
+"window inside starts at $($o.X), $($o.Y)"
+function Go($x, $y) { [M]::SetCursorPos($o.X + $x, $o.Y + $y) | Out-Null; Start-Sleep -Milliseconds 60 }
+function Btn($f, $d = 0) { [M]::mouse_event($f, 0, 0, $d, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+function Pull($x0, $y0, $x1, $y1) { Go $x0 $y0; Btn 2; for ($i = 1; $i -le 24; $i++) { Go ($x0 + ($x1 - $x0) * $i / 24) ($y0 + ($y1 - $y0) * $i / 24) }; Start-Sleep -Milliseconds 500; Shot "real-drag-$($x1 -gt 700)"; Btn 4; Start-Sleep 1 }
+$bad = 0
+Shot 'real-app'
+Go 400 262; Btn 2; Btn 4; Start-Sleep -Milliseconds 700; Shot 'real-click'
+1..3 | ForEach-Object { Btn 0x800 -120 }; Start-Sleep 1; Shot 'real-scroll'; 1..3 | ForEach-Object { Btn 0x800 120 }; Start-Sleep 1
+Pull 400 262 (880 - $o.X) (250 - $o.Y); Start-Sleep 1
+if ((Test-Path $got) -and (Get-Content $got | Where-Object { Test-Path $_ })) { "Dragging out works: $(Get-Content $got -First 1)" } else { 'FAILED: nothing arrived in the other program'; $bad++ }
+Pull 400 262 100 88; Start-Sleep 2; Shot 'real-favourite'
+$fav = (Get-Content "$data/settings.json" -Raw | ConvertFrom-Json).favourites
+if ($fav.Count -ge 1) { "Dragging onto Favourites works: $($fav[0])" } else { 'FAILED: the favourite was not saved'; $bad++ }
+$app.Refresh(); if ($app.HasExited) { "FAILED: the app stopped with code $($app.ExitCode)"; $bad++ } else { "The app uses $([math]::Round($app.WorkingSet64 / 1MB)) MB of memory"; $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(8000)) { 'FAILED: the app did not close'; $app.Kill(); $bad++ } else { "and closes, code $($app.ExitCode)" } }
+if (-not $rec.HasExited) { $rec.Kill() }
+exit $bad
