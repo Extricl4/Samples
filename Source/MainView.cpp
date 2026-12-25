@@ -121,7 +121,7 @@ public:
             Colour c = sel ? mix (soft, ink, shown * (1 - jmin (1.0f, std::abs (slide - r.getY()) / r.getHeight()))) : mix (soft, white, glow (nav + i)); float a = none && ! sel ? 0.34f : 1.0f;
             if (fav) { if (lit) { pill (g, r, cream, 14); c = ink; } else if (fade > 0.01f) { pill (g, r, Colour (0xff33373b).withMultipliedAlpha (fade), 14); c = mix (c, white, fade); } } else a *= 1 - 0.78f * fade;
             if (! sel && ! lit) pill (g, r, white.withAlpha (0.06f * glow (nav + i) * (1 - fade)), 14); c = c.withMultipliedAlpha (a); kind (g, id, Rectangle<float> (r.getX() + 14, r.getCentreY() - 12.5f, 25, 25), c);
-            const String n = ui.where.q.isNotEmpty() && ! fav && ui.where.count (id) > 0 ? number (ui.where.count (id)) : String(); look::words (g, k[(size_t) i].name, { r.getX() + 52, r.getY(), r.getWidth() - 62, r.getHeight() }, font (15, 600), c); if (n.isNotEmpty()) look::words (g, n, r.withTrimmedRight (14), font (13, 500), c.withMultipliedAlpha (0.7f), Justification::centredRight);
+            const String n = (ui.where.q.isNotEmpty() || ui.where.pack.isNotEmpty()) && ! fav && ui.where.count (id) > 0 ? number (ui.where.count (id)) : String(); look::words (g, k[(size_t) i].name, { r.getX() + 52, r.getY(), r.getWidth() - 62, r.getHeight() }, font (15, 600), c); if (n.isNotEmpty()) look::words (g, n, r.withTrimmedRight (14), font (13, 500), c.withMultipliedAlpha (0.7f), Justification::centredRight);
         }
         const auto h = heading(); { const bool lit = ui.hot == "new" || ui.flash == "new"; if (lit) pill (g, h, cream, 14); else if (fade > 0.01f) pill (g, h, Colour (0xff33373b).withMultipliedAlpha (fade), 14); const Colour c = lit ? ink : mix (dim, white, fade); look::words (g, ui.dragging ? "New folder" : "My folders", h.withTrimmedLeft (14), font (ui.dragging ? 15.0f : 14.0f, 600), c); button (g, add, { h.getRight() - 39, h.getCentreY() - 17, 34, 34 }, plus, 17, c); }
         const auto area = folders(); g.saveState(); g.reduceClipRegion (area.toNearestInt()); const float rh = ui.rowHeight();
@@ -178,20 +178,20 @@ public:
 class MainView::Words : public Panel
 {
 public:
-    explicit Words (MainView& v) : Panel (v) {}
+    Words (MainView& v, bool isSecond) : Panel (v), second (isSecond) {}
     enum { back = 1, kitStar, kitAll, first = 100 };
     struct Part { Rectangle<float> r; String id, name; };
     void layout()
     {
-        parts.clear(); title = {}; sub = {}; float x = 0; const float y = 4, h = 40; const auto* g = ui.where.kitGroup(); auto* f = ui.prefs.folder (ui.where.kind); const bool bad = ui.where.kind == "Bad"; backR = starR = allR = titleR = subR = {};
+        parts.clear(); title = {}; sub = {}; float x = 0; const float y = second ? 0.0f : 4.0f, h = second ? 34.0f : 40.0f; if (second) { for (auto& w : ui.where.more()) { const float ww = std::ceil (width (font (14, 600), w.second)) + 28; parts.push_back ({ { x, y, ww, h }, w.first, w.second }); x += ww + 4; } full = x; scroll = jlimit (0.0f, jmax (0.0f, full - (float) getWidth()), scroll); return; } const auto* g = ui.where.kitGroup(); auto* f = ui.prefs.folder (ui.where.kind); const bool bad = ui.where.kind == "Bad"; backR = starR = allR = titleR = subR = {};
         if (g != nullptr) { backR = { x, y, 40, 40 }; x += 46; title = g->name; titleR = { x, y, width (font (19, 700, -0.01f), title) + 2, h }; x = titleR.getRight() + 6; starR = { x, y, 40, 40 }; x += 46; all = "Drag all " + String ((int) g->ids.size()); allR = { x, y + 5, width (font (13, 600), all) + 28, 30 }; x = allR.getRight(); }
-        else if (ui.where.kind.isEmpty() || f != nullptr || bad) { title = f != nullptr ? f->name : bad ? String (t8 ("Can’t be played")) : ui.where.q.isNotEmpty() ? String ("Found") : ui.top->placeName(); titleR = { x, y, width (font (19, 700, -0.01f), title) + 2, h }; x = titleR.getRight() + 6; const int n = ui.where.sounds(); sub = number (n) + (n == 1 ? " sound" : " sounds"); subR = { x, y, width (font (15, 500), sub) + 2, h }; x = subR.getRight() + 6; }
+        else if (ui.where.kind.isEmpty() || f != nullptr || bad) { title = f != nullptr ? f->name : bad ? String (t8 ("Can’t be played")) : ui.where.q.isNotEmpty() ? String ("Found") : ui.top->placeName(); titleR = { x, y, width (font (19, 700, -0.01f), title) + 2, h }; x = titleR.getRight() + 6; const int n = ui.where.sounds(); sub = number (n) + (n == 1 ? " sound" : " sounds"); subR = { x, y, width (font (15, 500), sub) + 2, h }; x = subR.getRight() + 14; }
         for (auto& w : ui.where.words()) { const float ww = std::ceil (width (font (15, 600), w.second)) + 34; parts.push_back ({ { x, y, ww, h }, w.first, w.second }); x += ww + 6; } full = x; scroll = jlimit (0.0f, jmax (0.0f, full - (float) getWidth()), scroll);
     }
     void resized() override { layout(); }
     std::vector<Zone> zones() override
     {
-        std::vector<Zone> z; int i = first; for (auto& p : parts) { const String id = p.id; z.push_back ({ i++, p.r.translated (-scroll, 0), {}, [this, id] (auto&) { ui.where.word = ui.where.word == id ? String() : id; ui.where.open = {}; ui.changed(); }, {} }); }
+        std::vector<Zone> z; int i = first; for (auto& p : parts) { const String id = p.id; z.push_back ({ i++, p.r.translated (-scroll, 0), {}, [this, id] (auto&) { ui.where.pick (id, second); ui.changed(); }, {} }); } if (second) return z;
         if (auto* g = ui.where.kitGroup()) { const String id = g->id; z.push_back ({ back, backR.translated (-scroll, 0), "Back", [this] (auto&) { ui.hop = true; ui.where.kit = {}; ui.changed(); }, {} }); z.push_back ({ kitStar, starR.translated (-scroll, 0), "Favourite this kit", [this, id] (auto&) { ui.star ("g|" + id); }, {} }); StringArray ids; for (int k : g->ids) ids.add (ui.where.all->sounds[(size_t) k]->id); z.push_back ({ kitAll, allR.translated (-scroll, 0), "Drag every sound of this kit", {}, [this, ids] { ui.grab (ids, this); } }); }
         return z;
     }
@@ -199,11 +199,11 @@ public:
     void paint (Graphics& g) override
     {
         g.fillAll (bg); const auto t = [&] (Rectangle<float> r) { return r.translated (-scroll, 0); }; if (title.isNotEmpty()) look::words (g, title, t (titleR), font (19, 700, -0.01f), text); if (sub.isNotEmpty()) look::words (g, sub, t (subR), font (15, 500), dim);
-        if (auto* k = ui.where.kitGroup()) { button (g, back, t (backR), look::back, 18, icon); const bool f = ui.prefs.isFav ("g|" + k->id); button (g, kitStar, t (starR), f ? starFull : look::star, 20, f ? cream : icon, f ? cream : white); pill (g, t (allR), mix (hi, Colour (0xff50555b), glow (kitAll))); look::words (g, all, t (allR), font (13, 600), mix (Colour (0xffd5d7da), white, glow (kitAll)), Justification::centred); }
-        int i = first; for (auto& p : parts) { const bool on = ui.where.word == p.id; pill (g, t (p.r), on ? chosen : up.withMultipliedAlpha (glow (i))); look::words (g, p.name, t (p.r), font (15, 600), on ? white : mix (icon, white, glow (i)), Justification::centred); ++i; }
+        if (auto* k = second ? nullptr : ui.where.kitGroup()) { button (g, back, t (backR), look::back, 18, icon); const bool f = ui.prefs.isFav ("g|" + k->id); button (g, kitStar, t (starR), f ? starFull : look::star, 20, f ? cream : icon, f ? cream : white); pill (g, t (allR), mix (hi, Colour (0xff50555b), glow (kitAll))); look::words (g, all, t (allR), font (13, 600), mix (Colour (0xffd5d7da), white, glow (kitAll)), Justification::centred); }
+        int i = first; for (auto& p : parts) { const bool on = ui.where.chosen (second) == p.id; pill (g, t (p.r), on ? chosen : up.withMultipliedAlpha (glow (i))); look::words (g, p.name, t (p.r), font (second ? 14.0f : 15.0f, 600), on ? white : mix (second ? dim : icon, white, glow (i)), Justification::centred); ++i; }
         if (full > (float) getWidth() + 1) { const float w = (float) getWidth(), h = (float) getHeight(); if (scroll > 1) { g.setGradientFill (ColourGradient (bg, 0, 0, bg.withAlpha (0.0f), 28, 0, false)); g.fillRect (0.0f, 0.0f, 28.0f, h); } if (scroll < full - w - 1) { g.setGradientFill (ColourGradient (bg.withAlpha (0.0f), w - 28, 0, bg, w, 0, false)); g.fillRect (w - 28, 0.0f, 28.0f, h); } }
     }
-    std::vector<Part> parts; String title, sub, all; Rectangle<float> backR, starR, allR, titleR, subR; float scroll = 0, full = 0;
+    std::vector<Part> parts; String title, sub, all; Rectangle<float> backR, starR, allR, titleR, subR; float scroll = 0, full = 0; const bool second;
 };
 
 // ================================================================ the list of sounds
@@ -318,7 +318,7 @@ public:
         else
         {
             t = w.q.isNotEmpty() ? "Nothing found." : w.kind == "Fav" ? "Press a star and the sound lands here." : fold ? "Drag sounds onto this folder to fill it." : "Nothing here."; const bool own = w.ownList();
-            if (w.filtered()) { b = "Turn off the filter"; emptyGo = [this] { ui.where.unfilter(); ui.changed(); }; } else if (! own && w.pack.isNotEmpty()) { b = "Look in all packs"; emptyGo = [this] { ui.where.pack = {}; if (ui.where.q.isEmpty() && ui.where.kind.isEmpty()) ui.where.kind = "Drums"; ui.where.word = {}; ui.changed(); }; }
+            if (w.filtered()) { b = "Turn off the filter"; emptyGo = [this] { ui.where.unfilter(); ui.changed(); }; } else if (! own && w.pack.isNotEmpty()) { b = "Look in all packs"; emptyGo = [this] { ui.where.pack = {}; ui.where.word = {}; ui.changed(); }; }
         }
         const float bh = 48, total = 24 + (sub.isNotEmpty() ? 24 : 0) + (b.isNotEmpty() ? 18 + bh : 0); float y = r.getCentreY() - total * 0.5f; look::words (g, t, { 0, y, r.getWidth(), 24 }, font (none ? 19.0f : 17.0f, none ? 700 : 500), none ? text : dim, Justification::centred); y += 24; if (sub.isNotEmpty()) { look::words (g, sub, { 0, y + 2, r.getWidth(), 22 }, font (15, 500), dim, Justification::centred); y += 24; }
         emptyR = {}; if (b.isNotEmpty()) { const float bw = width (font (15, 600), b) + 44; emptyR = { r.getCentreX() - bw * 0.5f, y + 18, bw, bh }; const bool go = none; pill (g, emptyR, go ? mix (cream, Colour (0xfffff8ea), glow (emptyB)) : mix (up, hi, glow (emptyB))); look::words (g, b, emptyR, font (15, 600), go ? ink : text, Justification::centred); }
@@ -484,8 +484,8 @@ public:
 // ================================================================ the window itself
 MainView::MainView (Setup s) : setup (std::move (s)), prefs (setup.shared.prefs), library (setup.shared.library), player (setup.player), where (prefs), screen (this, [this] (double t) { if (! testing) frame (t); })
 {
-    setLookAndFeel (&theme); setOpaque (true); setWantsKeyboardFocus (true); tip = std::make_unique<Tip>(); side = std::make_unique<Side> (*this); top = std::make_unique<Top> (*this); words = std::make_unique<Words> (*this); list = std::make_unique<List> (*this); deck = std::make_unique<Deck> (*this); pop = std::make_unique<Pop> (*this);
-    for (Component* c : std::initializer_list<Component*> { side.get(), words.get(), top.get(), list.get(), deck.get() }) addAndMakeVisible (c); addChildComponent (pop.get()); addChildComponent (tip.get());
+    setLookAndFeel (&theme); setOpaque (true); setWantsKeyboardFocus (true); tip = std::make_unique<Tip>(); side = std::make_unique<Side> (*this); top = std::make_unique<Top> (*this); words = std::make_unique<Words> (*this, false); subs = std::make_unique<Words> (*this, true); list = std::make_unique<List> (*this); deck = std::make_unique<Deck> (*this); pop = std::make_unique<Pop> (*this);
+    for (Component* c : std::initializer_list<Component*> { side.get(), words.get(), subs.get(), top.get(), list.get(), deck.get() }) addAndMakeVisible (c); addChildComponent (pop.get()); addChildComponent (tip.get());
     library.addChangeListener (this); prefs.addChangeListener (this); player.setVolume ((float) prefs.volume / 100.0f); endings = player.finished();
     // the very first time: a folder called Samples on the desktop is taken as yours
     if (prefs.first) { prefs.first = false; const File desk = File::getSpecialLocation (File::userDesktopDirectory).getChildFile ("Samples"); if (prefs.roots.isEmpty() && desk.isDirectory()) prefs.roots.add (desk.getFullPathName()); prefs.changed(); }
@@ -495,7 +495,12 @@ MainView::~MainView() { library.removeChangeListener (this); prefs.removeChangeL
 
 void MainView::resized()
 {
-    const int w = getWidth(), h = getHeight(), sideW = mid() ? 192 : 232, pad = mid() ? 16 : 22, foot = mid() ? 16 : 20, topH = mid() ? 70 : 76; side->setBounds (0, 0, sideW, h); const int x = sideW + pad, mw = w - x - pad; top->setBounds (x, 0, mw, topH); words->setBounds (x, topH, mw, 56); deck->setBounds (x, h - foot - 103, mw, 103); list->setBounds (x - 12, topH + 56, mw + 24, h - foot - 103 - 6 - topH - 56); pop->setBounds (getLocalBounds()); side->resized();
+    side->setBounds (0, 0, mid() ? 192 : 232, getHeight()); arrange(); pop->setBounds (getLocalBounds()); side->resized();
+}
+// everything right of the sidebar
+void MainView::arrange()
+{
+    const int w = getWidth(), h = getHeight(), sideW = mid() ? 192 : 232, pad = mid() ? 16 : 22, foot = mid() ? 16 : 20, topH = mid() ? 70 : 76; const int x = sideW + pad, mw = w - x - pad; top->setBounds (x, 0, mw, topH); const int more = roundToInt (subsNow), top2 = topH + 56 + more; words->setBounds (x, topH, mw, 56); subs->setBounds (x, topH + 52, mw, jmax (1, jmin (34, more))); deck->setBounds (x, h - foot - 103, mw, 103); list->setBounds (x - 12, top2, mw + 24, h - foot - 103 - 6 - top2);
 }
 void MainView::paint (Graphics& g) { g.fillAll (bg); }
 void MainView::paintOverChildren (Graphics& g) { if (! dropHint) return; g.fillAll (Colour (0xe6141517)); look::words (g, "Drop it here", getLocalBounds().toFloat(), font (26, 700), text, Justification::centred); }
@@ -506,7 +511,7 @@ Player::Settings MainView::settings() const { return { prefs.repeat, prefs.match
 // after anything changed about where you are
 void MainView::changed (bool jump)
 {
-    where.list(); const bool fresh = where.isNew(); spot = -1; spotIn(); if (fresh || jump || hop) { if (hop && spot >= 0) list->centre (spot); else if (fresh || jump) { list->toTop(); restart = true; } } hop = false; list->settle(); top->layout(); words->layout(); side->repaint(); top->repaint(); words->repaint(); list->repaint(); deck->repaint(); if (pop->isVisible()) pop->repaint(); for (Panel* p : std::initializer_list<Panel*> { side.get(), top.get(), words.get(), list.get(), deck.get() }) p->look();
+    where.settle(); where.list(); const bool fresh = where.isNew(); spot = -1; subsWant = where.more().empty() ? 0.0f : 40.0f; spotIn(); if (fresh || jump || hop) { if (hop && spot >= 0) list->centre (spot); else if (fresh || jump) { list->toTop(); restart = true; } } hop = false; list->settle(); top->layout(); words->layout(); if (subsWant > 0) subs->layout(); subs->repaint(); side->repaint(); top->repaint(); words->repaint(); list->repaint(); deck->repaint(); if (pop->isVisible()) pop->repaint(); for (Panel* p : std::initializer_list<Panel*> { side.get(), top.get(), words.get(), subs.get(), list.get(), deck.get() }) p->look();
 }
 
 void MainView::changeListenerCallback (ChangeBroadcaster* c)
@@ -581,14 +586,14 @@ void MainView::addFolders (const StringArray& paths)
 void MainView::removeFolder (const String& p) { prefs.roots.removeString (p); prefs.changed(); library.setFolders (prefs.roots); }
 void MainView::newFolder (const StringArray& ids) { const String id = "m" + String (Time::currentTimeMillis()); prefs.folders.push_back ({ id, "New folder", ids }); prefs.changed(); editing = id; side->edit(); }
 void MainView::renameFolder (const String& id, const String& n) { if (auto* f = prefs.folder (id)) if (n.trim().isNotEmpty() && f->name != n.trim()) { f->name = n.trim(); prefs.changed(); } changed(); if (hasKeyboardFocus (true) || isShowing()) grabKeyboardFocus(); }
-void MainView::deleteFolder (const String& id) { auto& f = prefs.folders; f.erase (std::remove_if (f.begin(), f.end(), [&] (auto& x) { return x.id == id; }), f.end()); if (where.kind == id) { where.kind = "Drums"; where.word = {}; } prefs.changed(); }
+void MainView::deleteFolder (const String& id) { auto& f = prefs.folders; f.erase (std::remove_if (f.begin(), f.end(), [&] (auto& x) { return x.id == id; }), f.end()); if (where.kind == id) { where.kind = "Drums"; where.word = where.sub = {}; } prefs.changed(); }
 
 // ---- dragging sounds out, or onto a folder
 void MainView::grab (StringArray ids, Component* from)
 {
     StringArray files; for (auto& id : ids) if (const int i = where.all->find (id); i >= 0 && where.all->sounds[(size_t) i]->file.existsAsFile()) files.add (where.all->sounds[(size_t) i]->file.getFullPathName()); if (files.isEmpty()) return;
     dragged = ids; dragging = true; hot = {}; tip->show ({}, {}); side->repaint(); if (testing) return;
-    auto done = [w = SafePointer<MainView> (this)] { if (w != nullptr) { w->dragged.clear(); w->hot = {}; w->list->hover (0, {}); w->deck->hover (0, {}); w->words->hover (0, {}); if (w->flash.isEmpty()) w->dragging = false; w->side->repaint(); } }; if (! performExternalDragDropOfFiles (files, false, from, done)) done();
+    auto done = [w = SafePointer<MainView> (this)] { if (w != nullptr) { w->dragged.clear(); w->hot = {}; w->list->hover (0, {}); w->deck->hover (0, {}); w->words->hover (0, {}); w->subs->hover (0, {}); if (w->flash.isEmpty()) w->dragging = false; w->side->repaint(); } }; if (! performExternalDragDropOfFiles (files, false, from, done)) done();
 }
 void MainView::dropOn (const String& id)
 {
@@ -609,7 +614,8 @@ bool MainView::keyPressed (const KeyPress& k)
 
 void MainView::frame (double t)
 {
-    const float dt = last > 0 ? (float) jlimit (0.0, 0.1, t - last) : 0.016f; last = t; clock += dt; for (Panel* p : std::initializer_list<Panel*> { side.get(), top.get(), words.get(), list.get(), deck.get(), pop.get() }) if (p->isVisible()) { p->step (dt); if (p->animate (dt)) p->repaint(); } tip->step (dt, *this);
+    const float dt = last > 0 ? (float) jlimit (0.0, 0.1, t - last) : 0.016f; last = t; clock += dt; for (Panel* p : std::initializer_list<Panel*> { side.get(), top.get(), words.get(), subs.get(), list.get(), deck.get(), pop.get() }) if (p->isVisible()) { p->step (dt); if (p->animate (dt)) p->repaint(); } tip->step (dt, *this);
+    if (subsNow != subsWant) { subsNow += (subsWant - subsNow) * (1 - std::exp (-dt / 0.045f)); if (std::abs (subsWant - subsNow) < 0.6f) subsNow = subsWant; arrange(); }
     if (flash.isNotEmpty() && clock > flashUntil) { flash = {}; if (dragged.isEmpty()) dragging = false; side->repaint(); }
     if (const int p = player.pulse(); p != pulse || ! player.playing()) { pulse = p; pulseAt = clock; } if (const bool n = clock - pulseAt > 1.0; n != noSound) { noSound = n; deck->repaint(); }
     if (player.playing()) { deck->repaint (deck->waveR.getUnion (deck->timeR.withTrimmedLeft (-12)).getSmallestIntegerContainer()); if (const auto r = list->waveArea(); ! r.isEmpty()) list->repaint (r); }

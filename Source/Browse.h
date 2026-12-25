@@ -14,7 +14,7 @@ public:
     struct Item { int sound = -1; juce::String name; int count = 0, set = -1; bool head() const { return sound < 0; } };
 
     Collection::Ptr all { new Collection() };
-    juce::String pack, kind { "Drums" }, word, kit, open, form { "all" }, q, key, order { "name" };
+    juce::String pack, kind { "Drums" }, word, sub, kit, open, form { "all" }, q, key, order { "name" };
     void setCollection (Collection::Ptr);
     int stamp = 1;                                              // goes up when the sounds or favourites change
 
@@ -23,7 +23,10 @@ public:
     bool isNew();                                               // true once after moving to another place
     bool has (const juce::String& kind) { return count (kind) > 0; }
     int  count (const juce::String& kind);                      // how many fit in that kind ("" = all)
-    std::vector<std::pair<juce::String, juce::String>> words();  // what to put above the list: id, name
+    // What to put above the list: id and name. In a pack that is the words of the kind you are on. Your own folders
+    // and Favourites show their kinds first, and the words of the chosen kind in a second row.
+    using Words = std::vector<std::pair<juce::String, juce::String>>;
+    Words words(), more(); juce::String chosen (bool second) const { return second || onlyKind().isNotEmpty() ? sub : word; } void pick (const juce::String& id, bool second);
     std::vector<std::pair<int, int>> bubbles() { list(); return sets; }
     bool inner (int row) const { return row >= in.first && row <= in.second; }
     bool canFold() const { return form == "all" && q.isEmpty() && kit.isEmpty() && ! ownList(); }
@@ -35,10 +38,12 @@ public:
     bool filtered() const { return form != "all" || key.isNotEmpty() || order != "name"; }
     const Group* kitGroup() const; int findGroup (const juce::String& id) const;
 
+    void settle();                                              // never leaves you without a kind
+
     // moving around
     void toKind (const juce::String& id); void toBag (const juce::String& id); void toPack (const juce::String& pack); void toSound (int); void search (const juce::String&); void unfilter() { form = "all"; key = {}; order = "name"; }
 private:
     void refresh(); bool fits (const Sound&, bool anyPack) const; static bool found (const Sound&, const std::vector<std::string>&);
-    std::vector<int> pool(); juce::String place() const;
+    std::vector<int> pool(); juce::String place() const, biggest() const, onlyKind() const; std::map<juce::String, std::set<juce::String>> inBag() const; int favSets() const; Words wordsOf (const juce::String& kind, std::function<bool (const char*)>) const;
     Prefs& prefs; std::vector<Item> items; std::vector<std::pair<int, int>> sets; std::pair<int, int> in { 1, 0 }; std::map<juce::String, int> counts; juce::String listKey, countKey, placeKey, wasKind { "Drums" }, wasWord; bool moved = true; int total = 0;
 };

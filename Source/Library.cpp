@@ -219,7 +219,7 @@ Collection::Ptr Library::scanNow (const StringArray& roots, std::function<bool (
 }
 
 // ---------------------------------------------------------------- remembering
-static const int cacheVersion = 3;
+static const int cacheVersion = 4;
 
 void Library::saveCache (const String& key, const std::vector<Found>& f, const std::vector<Facts>& facts, const Collection& c)
 {

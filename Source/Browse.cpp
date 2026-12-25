@@ -16,6 +16,12 @@ const std::vector<Kind>& kinds()
         { "More", "More", { "Full tracks", "Serum presets", "Other" } } };
     return k;
 }
+// a heading that makes sense by itself, where many kinds are in one list
+static String heading (const Sound& s)
+{
+    const String& p = s.pill; const String k = s.tile; if (k == "MIDI") return "MIDI " + p.toLowerCase(); if (p == "Other") return k == "More" ? p : "Other " + kindName (k).toLowerCase(); if (p == "Loops") return k == "Vocal" ? "Vocal loops" : "Drum loops"; if (p == "Fills") return "Drum fills";
+    if (k == "Guitar") return p == "Heavy" || p == "Light" ? p + " guitars" : "Guitar " + (p == "Single notes" ? String ("notes") : p.toLowerCase()); if (k == "FX" && p.startsWith ("Going")) return "Effects " + p.toLowerCase(); return p;
+}
 String kindName (const String& id) { for (auto& k : kinds()) if (id == k.id) return k.name; return id; }
 
 static std::vector<std::string> split (const String& q) { std::vector<std::string> o; for (auto& w : StringArray::fromTokens (q.toLowerCase(), " \t", {})) if (w.isNotEmpty()) o.push_back (w.toStdString()); return o; }
@@ -23,7 +29,7 @@ bool Browse::found (const Sound& s, const std::vector<std::string>& w) { for (au
 
 void Browse::setCollection (Collection::Ptr c)
 {
-    all = c; ++stamp; if (pack.isNotEmpty() && ! c->packs.contains (pack)) pack = {}; if (kit.isNotEmpty() && findGroup (kit) < 0) kit = {}; if (open.isNotEmpty() && c->find (open) < 0) open = {};
+    all = c; ++stamp; if (pack.isNotEmpty() && ! c->packs.contains (pack)) { pack = {}; if (kind.isEmpty() && q.isEmpty()) kind = "Drums"; } if (kit.isNotEmpty() && findGroup (kit) < 0) kit = {}; if (open.isNotEmpty() && c->find (open) < 0) open = {}; settle();
 }
 int Browse::findGroup (const String& id) const { for (size_t i = 0; i < all->groups.size(); ++i) if (all->groups[i].id == id) return (int) i; return -1; }
 const Group* Browse::kitGroup() const { const int i = kit.isEmpty() ? -1 : findGroup (kit); return i < 0 ? nullptr : &all->groups[(size_t) i]; }
@@ -60,7 +66,7 @@ String Browse::partsText (int i) const
     return "+ " + (o.sec == "midi" ? String ("MIDI") : o.wet.isNotEmpty() ? o.wet : (" " + o.name.toLowerCase() + " ").contains (" tops ") ? String ("tops") : String ("1 part"));
 }
 
-String Browse::place() const { return String (stamp) + "|" + pack + "|" + kind + "|" + word + "|" + kit + "|" + form + "|" + q + "|" + key + "|" + order; }
+String Browse::place() const { return String (stamp) + "|" + pack + "|" + kind + "|" + word + "|" + sub + "|" + kit + "|" + form + "|" + q + "|" + key + "|" + order; }
 bool Browse::isNew() { list(); const bool m = moved; moved = false; return m; }
 int Browse::sounds() { list(); return total; }
 const std::vector<Browse::Item>& Browse::list() { if (const String k = place() + "|" + open; k != listKey) { listKey = k; const String p = place().fromFirstOccurrenceOf ("|", false, false); if (p != placeKey) { placeKey = p; moved = true; } refresh(); } return items; }
@@ -78,7 +84,7 @@ void Browse::refresh()
     }
     else
     {
-        auto a = pool(); a.erase (std::remove_if (a.begin(), a.end(), [&] (int i) { auto& s = snd (i); return own ? word.isNotEmpty() && s.tile != word : (kind.isNotEmpty() && s.tile != kind) || (word.isNotEmpty() && s.pill != word); }), a.end());
+        auto a = pool(); a.erase (std::remove_if (a.begin(), a.end(), [&] (int i) { auto& s = snd (i); return own ? (word.isNotEmpty() && s.tile != word) || (sub.isNotEmpty() && s.pill != sub) : (kind.isNotEmpty() && s.tile != kind) || (word.isNotEmpty() && s.pill != word); }), a.end());
         if (order != "name")
         {
             if (order == "bpm") std::sort (a.begin(), a.end(), [&] (int x, int y) { const double p = snd (x).bpm > 0 ? snd (x).bpm : 9999, r = snd (y).bpm > 0 ? snd (y).bpm : 9999; return p != r ? p < r : snd (x).rank < snd (y).rank; });
@@ -87,10 +93,12 @@ void Browse::refresh()
         }
         else
         {
-            const bool wide = kind.isEmpty() || own; struct Row { int r, hit, one, rank, i; }; std::vector<Row> rows; rows.reserve (a.size());
-            for (int i : a) { auto& s = snd (i); bool inName = true; for (auto& x : w) inName = inName && s.low.find (x) != std::string::npos; rows.push_back ({ wide ? s.ord / 1000 : word.isNotEmpty() ? s.ord : s.ord / 20, inName ? 0 : 1, (s.tile == "Drums" || s.tile == "FX") && s.sec != "one" ? 1 : 0, s.rank, i }); }
+            const bool wide = kind.isEmpty() || own, one = own && (word.isNotEmpty() || onlyKind().isNotEmpty()); std::set<int> kindsOfSound; if (own) for (int i : a) kindsOfSound.insert (snd (i).ord / 20);
+            const bool fine = own && a.size() >= kindsOfSound.size() * 3;                   // enough sounds under each heading to be worth one
+            struct Row { int r, hit, one, rank, i; }; std::vector<Row> rows; rows.reserve (a.size());
+            for (int i : a) { auto& s = snd (i); bool inName = true; for (auto& x : w) inName = inName && s.low.find (x) != std::string::npos; rows.push_back ({ own ? (sub.isNotEmpty() ? s.ord : one || fine ? s.ord / 20 : s.ord / 1000) : wide ? s.ord / 1000 : word.isNotEmpty() ? s.ord : s.ord / 20, inName ? 0 : 1, (s.tile == "Drums" || s.tile == "FX") && s.sec != "one" ? 1 : 0, s.rank, i }); }
             std::sort (rows.begin(), rows.end(), [] (auto& x, auto& y) { return std::tie (x.r, x.hit, x.one, x.rank) < std::tie (y.r, y.hit, y.one, y.rank); }); a.clear(); for (auto& r : rows) a.push_back (r.i);
-            items = grouped (a, [&] (auto& s) { return wide ? kindName (s.tile) : word.isNotEmpty() ? s.sub : s.pill; });
+            items = own ? grouped (a, [&] (auto& s) { return sub.isNotEmpty() ? (fine ? s.sub : String()) : one ? (fine ? s.pill : String()) : fine ? heading (s) : kindName (s.tile); }) : grouped (a, [&] (auto& s) { return wide ? kindName (s.tile) : word.isNotEmpty() ? s.sub : s.pill; });
         }
         // an opened loop shows its parts right under it
         if (open.isNotEmpty() && canFold()) if (const int id = all->find (open); id >= 0) for (size_t i = 0; i < items.size(); ++i) if (items[i].sound == id) { std::vector<Item> p; for (int x : partsOf (id)) p.push_back ({ x, {}, 0, -1 }); in = { (int) i + 1, (int) (i + p.size()) }; sets.push_back ({ (int) i, (int) (i + p.size()) }); items.insert (items.begin() + (int) i + 1, p.begin(), p.end()); break; }
@@ -98,29 +106,53 @@ void Browse::refresh()
     for (auto& i : items) if (! i.head()) ++total;
 }
 
-std::vector<std::pair<String, String>> Browse::words()
+std::map<String, std::set<String>> Browse::inBag() const { std::map<String, std::set<String>> m; for (auto& id : bag()) if (const int i = all->find (id); i >= 0) { auto& s = *all->sounds[(size_t) i]; m[s.tile].insert (s.pill); } return m; }
+int Browse::favSets() const { int n = 0; if (kind == "Fav") for (auto& g : all->groups) if (prefs.isFav ("g|" + g.id)) ++n; return n; }
+String Browse::onlyKind() const { if (! ownList()) return {}; const auto m = inBag(); return m.size() == 1 && favSets() == 0 ? m.begin()->first : String(); }
+Browse::Words Browse::wordsOf (const String& id, std::function<bool (const char*)> there) const { Words o; for (auto& k : kinds()) if (id == k.id) for (auto* p : k.words) if (there (p)) o.push_back ({ p, p }); return o; }
+
+Browse::Words Browse::words()
 {
-    std::vector<std::pair<String, String>> o; if (kitGroup() != nullptr) return o;
-    if (ownList())
+    Words o; if (kitGroup() != nullptr) return o;
+    if (! ownList()) { if (kind.isNotEmpty()) o = wordsOf (kind, [&] (const char* p) { return count (kind + "|" + p) > 0; }); }
+    else
     {
-        std::set<String> f; for (auto& id : bag()) if (const int i = all->find (id); i >= 0) f.insert (all->sounds[(size_t) i]->tile); int favSets = 0; if (kind == "Fav") for (auto& g : all->groups) if (prefs.isFav ("g|" + g.id)) ++favSets;
-        if ((int) f.size() + favSets > 1) { o.push_back ({ {}, "All" }); for (auto& k : kinds()) if (f.count (k.id)) o.push_back ({ k.id, k.name }); if (favSets) o.push_back ({ "Sets", "Kits and sets" }); }
+        const auto m = inBag(); const int s = favSets(); if (m.size() == 1 && s == 0) o = wordsOf (m.begin()->first, [&] (const char* p) { return m.begin()->second.count (p) > 0; });
+        else { for (auto& k : kinds()) if (m.count (k.id)) o.push_back ({ k.id, k.name }); if (s > 0) o.push_back ({ "Sets", "Kits and sets" }); }
+        if (o.size() < 2) o.clear();
     }
-    else if (kind.isNotEmpty()) { o.push_back ({ {}, "All" }); for (auto& k : kinds()) if (kind == k.id) for (auto* p : k.words) if (count (kind + "|" + p) > 0) o.push_back ({ p, p }); if (o.size() < 2) o.clear(); }
-    return o;
+    if (! o.empty()) o.insert (o.begin(), { {}, "All" }); return o;
 }
 
-void Browse::toKind (const String& id) { kind = kind == id && kit.isEmpty() && word.isEmpty() && (q.isNotEmpty() || pack.isNotEmpty()) ? String() : id; word = kit = open = {}; }
-void Browse::toBag (const String& id) { kind = id; word = kit = open = q = pack = {}; }
+Browse::Words Browse::more()
+{
+    if (kitGroup() != nullptr || ! ownList() || word.isEmpty() || word == "Sets") return {}; const auto m = inBag(); const auto i = m.find (word); if (i == m.end()) return {}; auto o = wordsOf (word, [&] (const char* p) { return i->second.count (p) > 0; }); if (o.size() < 2) o.clear(); return o;
+}
+
+void Browse::pick (const String& id, bool second)
+{
+    open = {}; if (second || onlyKind().isNotEmpty()) { sub = sub == id ? String() : id; return; } word = word == id && sub.isEmpty() ? String() : id; sub = {};
+}
+
+// the kind with the most sounds in this pack
+String Browse::biggest() const { std::map<String, int> n; if (pack.isEmpty()) return "Drums"; for (auto& s : all->sounds) if (s->pack == pack) ++n[s->tile]; String best = "Drums"; int most = 0; for (auto& k : kinds()) if (n[k.id] > most) { most = n[k.id]; best = k.id; } return best; }
+void Browse::settle()
+{
+    if (kitGroup() != nullptr || all->sounds.empty()) return; bool known = ownList(); for (auto& k : kinds()) known = known || kind == k.id; if (! known && (q.isEmpty() || kind.isNotEmpty())) { kind = biggest(); word = sub = {}; }
+    if (ownList()) { const auto m = inBag(); if (word.isNotEmpty() && word != "Sets" && ! m.count (word)) word = sub = {}; if (word == "Sets" && favSets() == 0) word = {}; const String k = word.isNotEmpty() ? word : onlyKind(); if (sub.isNotEmpty() && (! m.count (k) || ! m.at (k).count (sub))) sub = {}; } else sub = {};
+}
+
+void Browse::toKind (const String& id) { kind = kind == id && kit.isEmpty() && word.isEmpty() && q.isNotEmpty() ? String() : id; word = sub = kit = open = {}; }
+void Browse::toBag (const String& id) { kind = id; word = sub = kit = open = q = pack = {}; }
 // moving to another pack keeps the kind you were on, if that pack has it
 void Browse::toPack (const String& p)
 {
     auto holds = [&] (const String& t, const String& w) { for (auto& s : all->sounds) if ((p.isEmpty() || s->pack == p) && s->tile == t && (w.isEmpty() || s->pill == w)) return true; return false; };
-    pack = p; const String t = kind.isNotEmpty() && holds (kind, {}) ? kind : p.isEmpty() ? String ("Drums") : String(); word = t.isNotEmpty() && t == kind && word.isNotEmpty() && holds (t, word) ? word : String(); kind = t; kit = open = q = {};
+    pack = p; q = {}; if (kind.isEmpty()) { kind = wasKind; word = wasWord; } if (ownList() || ! holds (kind, {})) { kind = biggest(); word = {}; } else if (word.isNotEmpty() && ! holds (kind, word)) word = {}; sub = kit = open = {};
 }
-void Browse::toSound (int i) { if (i < 0) return; auto& s = *all->sounds[(size_t) i]; unfilter(); pack = s.pack; kind = s.tile; word = s.pill; kit = open = q = {}; }
+void Browse::toSound (int i) { if (i < 0) return; auto& s = *all->sounds[(size_t) i]; unfilter(); pack = s.pack; kind = s.tile; word = s.pill; sub = kit = open = q = {}; }
 // searching looks through every kind of sound; clearing it puts you back where you were
 void Browse::search (const String& t)
 {
-    if (t.isNotEmpty() && q.isEmpty()) { wasKind = kind; wasWord = word; kind = word = {}; } else if (t.isEmpty() && q.isNotEmpty() && kind.isEmpty()) { kind = wasKind; word = wasWord; } q = t; kit = open = {};
+    if (t.isNotEmpty() && q.isEmpty()) { wasKind = kind; wasWord = word; kind = word = sub = {}; } else if (t.isEmpty() && q.isNotEmpty() && kind.isEmpty()) { kind = wasKind; word = wasWord; } q = t; kit = open = {}; if (q.isEmpty()) settle();
 }

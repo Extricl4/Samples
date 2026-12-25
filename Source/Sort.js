@@ -182,7 +182,7 @@ function finish(text) {
   const short = (s, g) => { if (g.what === 'Drum kit') return s.name; if (g.what === 'Pair' && s.wet) return s.wet === 'dry' ? 'Dry' : 'Wet'; let t = s.name; if (t.toLowerCase().startsWith(g.name.toLowerCase() + ' ')) t = t.slice(g.name.length + 1); return cap(t); };
   gs.forEach((g, n) => { at[g.id] = n; g.ids.sort((a, b) => g.what === 'Drum kit' && a.ord - b.ord || rank(a) - rank(b) || (a.sk < b.sk ? -1 : 1)); g.ids.forEach(s => { s.sn = short(s, g); }); });
   const twin = s => { const g = G[s.gid], a = g ? g.ids.filter(x => x.sec === 'loop' || x.sec === 'stem') : [], t = a.find(x => x.words === s.words) || a.find(x => x.words && (x.words.includes(s.words) || s.words.includes(x.words))); return t ? t.i : -1; };
-  const hay = s => (' ' + [s.full, s.path.join('/'), CATS[s.type][0], s.sub, s.key + (s.minor && s.key ? 'm' : ''), s.key, s.bpm || ''].join(' ')).toLowerCase().replace(/[\/_(\[-]+/g, ' ');
+  const hay = s => (' ' + [s.full, s.path.join('/'), CATS[s.type][0], s.sub, s.key + (s.minor && s.key ? 'm' : ''), s.key, s.bpm || '', s.pill === 'Kicks' ? 'bassdrum' : s.pill === 'Hats' ? 'hihat' : ''].join(' ')).toLowerCase().replace(/[\/_(\[-]+/g, ' ');
   return JSON.stringify({
     s: LIST.map(s => [s.pack, s.type, s.sub, s.tile, s.pill, s.ord, s.sec, s.form, r2(s.bpm), s.key, s.minor ? 1 : 0, s.wet, s.isPart ? s.title : s.name, s.title, s.sn || s.name, s.sk, s.gid ? at[s.gid] : -1, s.isPart ? 1 : 0, s.tuck ? 1 : 0, s.parts, s.fit ? 1 : 0, s.sec === 'preset' ? twin(s) : -1, hay(s)]),
     g: gs.map(g => [g.id, g.name.replace(/\b[A-Z]{4,}\b/g, x => packName(x)), g.what, g.pack, pad(g.name), g.ids.map(s => s.i)]),
