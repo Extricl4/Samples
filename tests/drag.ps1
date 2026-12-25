@@ -10,6 +10,9 @@ public static class M {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int hh, uint f);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref P p);
@@ -25,13 +28,18 @@ $got = "$pwd\dropped.txt"; if (Test-Path $got) { Remove-Item $got }
 $form = @"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Pretend project'; `$f.StartPosition = 'Manual'; `$f.Location = '800,60'; `$f.Size = '210,400'; `$f.TopMost = `$true; `$f.AllowDrop = `$true
-`$f.Add_DragEnter({ if (`$_.Data.GetDataPresent('FileDrop')) { `$_.Effect = 'Copy' } })
+`$see = { 'over: ' + (`$_.Data.GetFormats() -join ',') + ' allowed ' + `$_.AllowedEffect | Out-File -Append '$got.log'; if (`$_.Data.GetDataPresent('FileDrop')) { `$_.Effect = 'Copy' } }
+`$f.Add_DragEnter(`$see)
+`$f.Add_DragOver(`$see)
 `$f.Add_DragDrop({ `$_.Data.GetData('FileDrop') | Out-File -Append '$got' })
 [System.Windows.Forms.Application]::Run(`$f)
 "@
 Set-Content receiver.ps1 $form
 $rec = Start-Process powershell -ArgumentList '-STA', '-ExecutionPolicy', 'Bypass', '-File', "$pwd\receiver.ps1" -PassThru
 $app = Start-Process $exe -PassThru; Start-Sleep 12; $app.Refresh()
+# a real folder window to drop into
+$into = "$pwd\drop here"; New-Item -ItemType Directory -Force $into | Out-Null; Start-Process explorer.exe "`"$into`""; Start-Sleep 5
+$ex = [M]::FindWindow('CabinetWClass', $null); [M]::MoveWindow($ex, 640, 440, 384, 280, $true) | Out-Null; Start-Sleep 1; Say "folder window $ex"
 function Shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$pwd/pictures/$n.png") }
 $h = $app.MainWindowHandle; [M]::SetForegroundWindow($h) | Out-Null; $o = New-Object M+P; [M]::ClientToScreen($h, [ref]$o) | Out-Null
 Say "window inside starts at $($o.X), $($o.Y), screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
@@ -44,6 +52,11 @@ Go 400 262; Btn 2; Btn 4; Start-Sleep -Milliseconds 700; Shot 'real-click'
 1..3 | ForEach-Object { Btn 0x800 -120 }; Start-Sleep 1; Shot 'real-scroll'; 1..3 | ForEach-Object { Btn 0x800 120 }; Start-Sleep 1
 Pull 400 262 (880 - $o.X) (250 - $o.Y); Start-Sleep 1
 if ((Test-Path $got) -and (Get-Content $got | Where-Object { Test-Path $_ })) { Say "Dragging out works: $(Get-Content $got -First 1)" } else { Say 'FAILED: nothing arrived in the other program'; $bad++ }
+if (Test-Path "$got.log") { Say "it saw: $(Get-Content "$got.log" -First 1), $((Get-Content "$got.log").Count) times" }
+[M]::SetWindowPos($ex, [IntPtr](-1), 640, 440, 384, 280, 0) | Out-Null; Start-Sleep 1; Shot 'real-before-folder'
+Pull 400 262 (900 - $o.X) (640 - $o.Y); Start-Sleep 2; Shot 'real-folder'
+$c = Get-ChildItem $into; if ($c.Count -ge 1) { Say "Dragging into a folder works: $($c[0].Name)" } else { Say 'FAILED: nothing arrived in the folder'; $bad++ }
+[M]::SetWindowPos($ex, [IntPtr](-2), 0, 2000, 384, 280, 0) | Out-Null; Start-Sleep 1
 Pull 400 262 100 88; Start-Sleep 2; Shot 'real-favourite'
 $fav = (Get-Content "$data/settings.json" -Raw | ConvertFrom-Json).favourites
 if ($fav.Count -ge 1) { Say "Dragging onto Favourites works: $($fav[0])" } else { Say 'FAILED: the favourite was not saved'; $bad++ }
