@@ -1,5 +1,5 @@
-# Uses the real app with a real mouse on Windows: clicks, scrolls, drags a sound out to
-# another program, and drags one onto Favourites.
+# Uses the real app with a real mouse on Windows: clicks, scrolls, drags sounds into a
+# real folder window, and drags one onto Favourites.
 param([string]$exe, [string]$root)
 $ErrorActionPreference = 'Stop'
 function Say($t) { "::notice::$t"; $t }
@@ -24,18 +24,6 @@ if (-not (Test-Path $root)) { 1..30 | ForEach-Object { $d = "$root/Test Pack/Kic
 $data = "$env:APPDATA/Obsidian Samples"; New-Item -ItemType Directory -Force $data, pictures | Out-Null
 $r = (Resolve-Path $root).Path.Replace('\', '\\')
 Set-Content "$data/settings.json" "{ ""samples"": [ ""$r"" ], ""window"": ""0 40 780 640"" }"
-$got = "$pwd\dropped.txt"; if (Test-Path $got) { Remove-Item $got }
-$form = @"
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-`$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Pretend project'; `$f.StartPosition = 'Manual'; `$f.Location = '800,60'; `$f.Size = '210,400'; `$f.TopMost = `$true; `$f.AllowDrop = `$true
-`$see = { 'over: ' + (`$_.Data.GetFormats() -join ',') + ' allowed ' + `$_.AllowedEffect | Out-File -Append '$got.log'; if (`$_.Data.GetDataPresent('FileDrop')) { `$_.Effect = 'Copy' } }
-`$f.Add_DragEnter(`$see)
-`$f.Add_DragOver(`$see)
-`$f.Add_DragDrop({ try { 'let go' | Out-File -Append '$got.log'; `$d = `$_.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop); [IO.File]::AppendAllLines('$got', [string[]]`$d) } catch { `$_ | Out-File -Append '$got.log' } })
-[System.Windows.Forms.Application]::Run(`$f)
-"@
-Set-Content receiver.ps1 $form
-$rec = Start-Process powershell -ArgumentList '-STA', '-ExecutionPolicy', 'Bypass', '-File', "$pwd\receiver.ps1" -PassThru
 $app = Start-Process $exe -PassThru; Start-Sleep 12; $app.Refresh()
 # a real folder window to drop into
 $into = "$pwd\drop here"; New-Item -ItemType Directory -Force $into | Out-Null
@@ -63,9 +51,5 @@ OpenFolder; [M]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1
 Pull 400 314 (870 - $o.X) (560 - $o.Y); Start-Sleep 2
 $c = Get-ChildItem $into; if ($c.Count -eq 2) { Say "And again: $($c.Name -join ', ')" } else { Say "FAILED: $($c.Count) files in the folder after the second drag"; $bad++ }
 Front
-# a small window made by this script, only to see what other programs are offered
-1..2 | ForEach-Object { Pull 400 262 (880 - $o.X) (250 - $o.Y) }
-if (Test-Path "$got.log") { Say "a pretend program saw: $(Get-Content "$got.log" -First 1), $(@(Get-Content "$got.log").Count) times, last: $(Get-Content "$got.log" -Tail 1), dropped: $(Test-Path $got)" }
 $app.Refresh(); if ($app.HasExited) { Say "FAILED: the app stopped with code $($app.ExitCode)"; $bad++ } else { Say "The app uses $([math]::Round($app.WorkingSet64 / 1MB)) MB of memory"; $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(8000)) { Say 'FAILED: the app did not close'; $app.Kill(); $bad++ } else { "and closes, code $($app.ExitCode)" } }
-if (-not $rec.HasExited) { $rec.Kill() }
 exit $bad
