@@ -1,0 +1,11 @@
+::notice::window inside starts at 0, 40, screen {Width=1024, Height=768}
+window inside starts at 0, 40, screen {Width=1024, Height=768}
+::notice::First drag, into a folder, works: Kick 3.wav
+First drag, into a folder, works: Kick 3.wav
+::notice::Dragging onto Favourites works: Test Pack/Kicks/Kick 3.wav
+Dragging onto Favourites works: Test Pack/Kicks/Kick 3.wav
+::notice::And again: Kick 4.wav
+And again: Kick 4.wav
+::notice::The app uses 53 MB of memory
+The app uses 53 MB of memory
+and closes, code 0
