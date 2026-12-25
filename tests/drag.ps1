@@ -2,6 +2,7 @@
 # another program, and drags one onto Favourites.
 param([string]$exe, [string]$root)
 $ErrorActionPreference = 'Stop'
+function Say($t) { "::notice::$t"; $t }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -16,6 +17,7 @@ public static class M {
 }
 "@
 [M]::SetProcessDPIAware() | Out-Null
+if (-not (Test-Path $root)) { 1..30 | ForEach-Object { $d = "$root/Test Pack/Kicks"; New-Item -ItemType Directory -Force $d | Out-Null; $n = 4000 + $_ * 200; $m = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $m; $e = [Text.Encoding]::ASCII; $w.Write($e.GetBytes('RIFF')); $w.Write([int](36 + $n)); $w.Write($e.GetBytes('WAVEfmt ')); $w.Write([int]16); $w.Write([int16]1); $w.Write([int16]1); $w.Write([int]8000); $w.Write([int]8000); $w.Write([int16]1); $w.Write([int16]8); $w.Write($e.GetBytes('data')); $w.Write([int]$n); for ($i = 0; $i -lt $n; $i++) { $w.Write([byte](128 + 100 * [Math]::Exp(-$i / 1500) * [Math]::Sin($i / 9))) }; [IO.File]::WriteAllBytes("$pwd/$d/Kick $_.wav", $m.ToArray()) } }
 $data = "$env:APPDATA/Obsidian Samples"; New-Item -ItemType Directory -Force $data, pictures | Out-Null
 $r = (Resolve-Path $root).Path.Replace('\', '\\')
 Set-Content "$data/settings.json" "{ ""samples"": [ ""$r"" ], ""window"": ""0 40 780 640"" }"
@@ -32,7 +34,7 @@ $rec = Start-Process powershell -ArgumentList '-STA', '-ExecutionPolicy', 'Bypas
 $app = Start-Process $exe -PassThru; Start-Sleep 12; $app.Refresh()
 function Shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$pwd/pictures/$n.png") }
 $h = $app.MainWindowHandle; [M]::SetForegroundWindow($h) | Out-Null; $o = New-Object M+P; [M]::ClientToScreen($h, [ref]$o) | Out-Null
-"window inside starts at $($o.X), $($o.Y)"
+Say "window inside starts at $($o.X), $($o.Y), screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
 function Go($x, $y) { [M]::SetCursorPos($o.X + $x, $o.Y + $y) | Out-Null; Start-Sleep -Milliseconds 60 }
 function Btn($f, $d = 0) { [M]::mouse_event($f, 0, 0, $d, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
 function Pull($x0, $y0, $x1, $y1) { Go $x0 $y0; Btn 2; for ($i = 1; $i -le 24; $i++) { Go ($x0 + ($x1 - $x0) * $i / 24) ($y0 + ($y1 - $y0) * $i / 24) }; Start-Sleep -Milliseconds 500; Shot "real-drag-$($x1 -gt 700)"; Btn 4; Start-Sleep 1 }
@@ -41,10 +43,10 @@ Shot 'real-app'
 Go 400 262; Btn 2; Btn 4; Start-Sleep -Milliseconds 700; Shot 'real-click'
 1..3 | ForEach-Object { Btn 0x800 -120 }; Start-Sleep 1; Shot 'real-scroll'; 1..3 | ForEach-Object { Btn 0x800 120 }; Start-Sleep 1
 Pull 400 262 (880 - $o.X) (250 - $o.Y); Start-Sleep 1
-if ((Test-Path $got) -and (Get-Content $got | Where-Object { Test-Path $_ })) { "Dragging out works: $(Get-Content $got -First 1)" } else { 'FAILED: nothing arrived in the other program'; $bad++ }
+if ((Test-Path $got) -and (Get-Content $got | Where-Object { Test-Path $_ })) { Say "Dragging out works: $(Get-Content $got -First 1)" } else { Say 'FAILED: nothing arrived in the other program'; $bad++ }
 Pull 400 262 100 88; Start-Sleep 2; Shot 'real-favourite'
 $fav = (Get-Content "$data/settings.json" -Raw | ConvertFrom-Json).favourites
-if ($fav.Count -ge 1) { "Dragging onto Favourites works: $($fav[0])" } else { 'FAILED: the favourite was not saved'; $bad++ }
-$app.Refresh(); if ($app.HasExited) { "FAILED: the app stopped with code $($app.ExitCode)"; $bad++ } else { "The app uses $([math]::Round($app.WorkingSet64 / 1MB)) MB of memory"; $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(8000)) { 'FAILED: the app did not close'; $app.Kill(); $bad++ } else { "and closes, code $($app.ExitCode)" } }
+if ($fav.Count -ge 1) { Say "Dragging onto Favourites works: $($fav[0])" } else { Say 'FAILED: the favourite was not saved'; $bad++ }
+$app.Refresh(); if ($app.HasExited) { Say "FAILED: the app stopped with code $($app.ExitCode)"; $bad++ } else { Say "The app uses $([math]::Round($app.WorkingSet64 / 1MB)) MB of memory"; $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(8000)) { Say 'FAILED: the app did not close'; $app.Kill(); $bad++ } else { "and closes, code $($app.ExitCode)" } }
 if (-not $rec.HasExited) { $rec.Kill() }
 exit $bad

@@ -1,0 +1,34 @@
+name: Mouse test only
+
+# Push to the branch "mouse-test" to try the last finished build with a real mouse.
+on:
+  push:
+    branches: [ mouse-test ]
+
+permissions:
+  contents: write
+
+jobs:
+  mouse:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the last build
+        shell: bash
+        run: |
+          git fetch -q --depth 1 origin windows-build
+          git show FETCH_HEAD:ObsidianSamples-Windows.zip > b.zip
+          mkdir app && cd app && 7z x -y ../b.zip > /dev/null && ls
+      - name: Use it
+        shell: pwsh
+        run: |
+          powershell -STA -ExecutionPolicy Bypass -File tests/drag.ps1 -exe "app/Obsidian Samples.exe" -root "few/Samples" 2>&1 | Tee-Object mouse-log.txt
+          exit $LASTEXITCODE
+      - name: Keep the pictures
+        if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir pub; cp -r mouse-log.txt pictures pub/ || true; cd pub; git init -q; git checkout -q -b mouse-result; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com; git add -A; git commit -qm "Mouse test of ${{ github.sha }}"; git push -f "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" mouse-result
