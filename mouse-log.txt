@@ -1,0 +1,11 @@
+::notice::window inside starts at 0, 40, screen {Width=1024, Height=768}
+window inside starts at 0, 40, screen {Width=1024, Height=768}
+::notice::First drag, into a folder, works: Kick Amber.wav
+First drag, into a folder, works: Kick Amber.wav
+::notice::Dragging onto Favourites works: Glass Garden/Drum Kit/Kicks/Kick Amber.wav
+Dragging onto Favourites works: Glass Garden/Drum Kit/Kicks/Kick Amber.wav
+::notice::And again: Kick Amber.wav
+And again: Kick Amber.wav
+::notice::The app uses 56 MB of memory
+The app uses 56 MB of memory
+and closes, code 0

@@ -1,0 +1,40 @@
+made 2994 sounds in D:\a\Samples\Samples\made\Samples
+Reading every kind of WAV
+Playing
+  piano: 600 s of notes made in 4.61 s
+  lute: 600 s of notes made in 2.52 s
+  choir: 600 s of notes made in 7.12 s
+  saw: 600 s of notes made in 3.69 s
+MIDI instruments
+Favourites and folders
+  TK 808 Deep | Bass / 808s | one | 0 C | Test Kit
+  TK Broken | More / Other | one | 0  | Test Kit | can't play
+  TK Kick 01 | Drums / Kicks | one | 0  | Test Kit
+  TK Night | Melody / Full melodies | loop | 140 Am | Test Kit
+  TK Wrong | Melody / Full melodies | loop | 89 C#m | Test Kit
+  TK Chords | MIDI / Chords | midi | 120 Dm | Test Kit
+  TK Snare Hard | Drums / Snares | one | 0  | Test Kit
+Finding, remembering and finding again
+  first time 0.08 s, 7 sounds
+  next time shown after 0.00 s
+  and checked after 0.00 s, remembered in 872 bytes
+ALL GOOD: 180 checks
+Sorting D:\a\Samples\Samples\made\Samples
+  2994 sounds, 6 packs, 108 sets, 0 can't be played; read in 0.11 s, sorted in 1.44 s
+  Bass 300  Drums 1764  FX 168  Guitar 84  MIDI 120  Melody 300  More 30  Texture 144  Vocal 84  
+  loops with a tempo 672, checked by their length 672
+  played 2844 in 0.2 s, silent 0
+  MIDI notes 3840
+Finding, remembering and finding again
+  first time 1.59 s, 2994 sounds
+  next time shown after 0.03 s
+  and checked after 0.07 s, remembered in 122.9 KB
+ALL GOOD: 5963 checks
+  sounds: 2994
+  drawing the list while scrolling: 8.4 ms on average, 9.5 ms at most (without a graphics card)
+  4000 random clicks in 10.6 s, nothing broke
+ALL GOOD: 326 checks
+  sounds: 2994
+  drawing the list while scrolling: 7.8 ms on average, 10.0 ms at most (without a graphics card)
+  4000 random clicks in 10.6 s, nothing broke
+ALL GOOD: 326 checks

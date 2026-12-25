@@ -1,0 +1,291 @@
+== Configure ==
+-- Building for: Visual Studio 18 2026
+-- The C compiler identification is MSVC 19.52.37032.0
+-- The CXX compiler identification is MSVC 19.52.37032.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Configuring done (125.5s)
+-- Generating done (0.2s)
+-- Build files have been written to: D:/a/Samples/Samples/build
+== Build ==
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building VST3 manifest helper for ObsidianSamples
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  ObsidianSamples_rc_lib.vcxproj -> D:\a\Samples\Samples\build\ObsidianSamples_rc_lib.dir\Release\ObsidianSamples_rc_lib.lib
+  -- The CXX compiler identification is MSVC 19.52.37032.0
+  -- Detecting CXX compiler ABI info
+  -- Detecting CXX compiler ABI info - done
+  -- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+  -- Detecting CXX compile features
+  -- Detecting CXX compile features - done
+  -- Configuring done (1.8s)
+  -- Generating done (0.0s)
+  -- Build files have been written to: D:/a/Samples/Samples/build/vst3_helpers/ObsidianSamples
+  MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+  
+    1>Checking Build System
+    Building Custom Rule D:/a/Samples/Samples/build/_deps/juce-src/extras/Build/CMake/juce_vst3_helper/CMakeLists.txt
+    juce_VST3ManifestHelper.cpp
+    vst3_helper.vcxproj -> D:\a\Samples\Samples\build\vst3_helpers\ObsidianSamples\vst3_helper.exe
+    Building Custom Rule D:/a/Samples/Samples/build/_deps/juce-src/extras/Build/CMake/juce_vst3_helper/CMakeLists.txt
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  Generating juce_binarydata_ObsData/JuceLibraryCode/BinaryData1.cpp, juce_binarydata_ObsData/JuceLibraryCode/BinaryData2.cpp, juce_binarydata_ObsData/JuceLibraryCode/BinaryData3.cpp, juce_binarydata_ObsData/JuceLibraryCode/BinaryData4.cpp, juce_binarydata_ObsData/JuceLibraryCode/BinaryData.h
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  BinaryData1.cpp
+  BinaryData2.cpp
+  BinaryData3.cpp
+  BinaryData4.cpp
+  Generating Code...
+  ObsData.vcxproj -> D:\a\Samples\Samples\build\Release\ObsData.lib
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  Library.cpp
+  Prefs.cpp
+  Player.cpp
+  Browse.cpp
+D:\a\Samples\Samples\Source\Browse.h(24,35): warning C4458: declaration of 'kind' hides class member [D:\a\Samples\Samples\build\ObsidianSamples.vcxproj]
+  (compiling source file '../Source/Browse.cpp')
+      D:\a\Samples\Samples\Source\Browse.h(17,24):
+      see declaration of 'Browse::kind'
+  
+D:\a\Samples\Samples\Source\Browse.cpp(148,68): warning C4458: declaration of 'known' hides class member [D:\a\Samples\Samples\build\ObsidianSamples.vcxproj]
+      D:\a\Samples\Samples\Source\Browse.h(48,47):
+      see declaration of 'Browse::known'
+  
+  Look.cpp
+  MainView.cpp
+  Plugin.cpp
+  Standalone.cpp
+D:\a\Samples\Samples\Source\Browse.h(24,35): warning C4458: declaration of 'kind' hides class member [D:\a\Samples\Samples\build\ObsidianSamples.vcxproj]
+  (compiling source file '../Source/MainView.cpp')
+      D:\a\Samples\Samples\Source\Browse.h(17,24):
+      see declaration of 'Browse::kind'
+  
+D:\a\Samples\Samples\Source\Browse.h(24,35): warning C4458: declaration of 'kind' hides class member [D:\a\Samples\Samples\build\ObsidianSamples.vcxproj]
+  (compiling source file '../Source/Plugin.cpp')
+      D:\a\Samples\Samples\Source\Browse.h(17,24):
+      see declaration of 'Browse::kind'
+  
+D:\a\Samples\Samples\Source\Browse.h(24,35): warning C4458: declaration of 'kind' hides class member [D:\a\Samples\Samples\build\ObsidianSamples.vcxproj]
+  (compiling source file '../Source/Standalone.cpp')
+      D:\a\Samples\Samples\Source\Browse.h(17,24):
+      see declaration of 'Browse::kind'
+  
+  juce_audio_processors.cpp
+D:\a\Samples\Samples\Source\MainView.cpp(580,30): warning C4458: declaration of 'last' hides class member [D:\a\Samples\Samples\build\ObsidianSamples.vcxproj]
+      D:\a\Samples\Samples\Source\MainView.h(49,103):
+      see declaration of 'MainView::last'
+  
+  juce_gui_extra.cpp
+  juce_gui_basics.cpp
+  juce_gui_basics_2.cpp
+D:\a\Samples\Samples\build\_deps\juce-src\modules\juce_gui_basics\juce_gui_basics.cpp(61): warning : This version of JUCE does not use the splash screen, the flag JUCE_DISPLAY_SPLASH_SCREEN is ignored [D:\a\Samples\Samples\build\ObsidianSamples.vcxproj]
+  juce_gui_basics_3.cpp
+  juce_gui_basics_4.cpp
+  juce_gui_basics_5.cpp
+  juce_graphics.cpp
+  juce_graphics_Harfbuzz.cpp
+  juce_events.cpp
+  juce_core.cpp
+  juce_core_CompilationTime.cpp
+  juce_data_structures.cpp
+  juce_audio_processors_headless.cpp
+  juce_audio_processors_headless_ara.cpp
+  juce_audio_processors_headless_lv2_libs.cpp
+  juce_audio_basics.cpp
+  juce_audio_utils.cpp
+  juce_audio_formats.cpp
+  juce_audio_devices.cpp
+  juce_dsp.cpp
+  juce_javascript.cpp
+  juce_graphics_Sheenbidi.c
+  juce_graphics_libjpg_1.c
+  juce_graphics_libjpg_2.c
+  juce_graphics_libjpg_3.c
+  juce_graphics_libpng.c
+  juce_graphics_libwebp_dec.c
+  juce_graphics_libwebp_dsp_dec.c
+  juce_graphics_libwebp_dsp_dec_avx2.c
+  juce_graphics_libwebp_dsp_dec_sse41.c
+  juce_graphics_libwebp_dsp_enc.c
+  juce_graphics_libwebp_dsp_enc_avx2.c
+  juce_graphics_libwebp_dsp_enc_sse41.c
+  juce_graphics_libwebp_enc.c
+  juce_graphics_libwebp_sharpyuv.c
+  juce_graphics_libwebp_utils.c
+  juce_graphics_lunasvg.c
+  juce_core_zlib.c
+  juce_audio_formats_flac_1.c
+  juce_audio_formats_flac_2.c
+  juce_audio_formats_ogg.c
+  juce_audio_formats_opus.c
+  juce_audio_formats_opusfile.c
+  juce_audio_formats_vorbis.c
+  ObsidianSamples.vcxproj -> D:\a\Samples\Samples\build\ObsidianSamples_artefacts\Release\Obsidian Samples_SharedCode.lib
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  juce_audio_plugin_client_AAX.cpp
+  juce_audio_plugin_client_AAX_utils.cpp
+  juce_audio_plugin_client_ARA.cpp
+  juce_audio_plugin_client_LV2.cpp
+  juce_audio_plugin_client_Standalone.cpp
+  juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_VST2.cpp
+  juce_audio_plugin_client_VST3.cpp
+     Creating library D:/a/Samples/Samples/build/ObsidianSamples_artefacts/Release/VST3/Obsidian Samples.lib and object D:/a/Samples/Samples/build/ObsidianSamples_artefacts/Release/VST3/Obsidian Samples.exp
+  Generating code
+  Finished generating code
+  ObsidianSamples_VST3.vcxproj -> D:\a\Samples\Samples\build\ObsidianSamples_artefacts\Release\VST3\Obsidian Samples.vst3\Contents\x86_64-win\Obsidian Samples.vst3
+  removing moduleinfo.json
+  creating D:/a/Samples/Samples/build/ObsidianSamples_artefacts/Release/VST3/Obsidian Samples.vst3/Contents/Resources/moduleinfo.json
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  Checking File Globs
+  ObsidianSamples_rc_lib.vcxproj -> D:\a\Samples\Samples\build\ObsidianSamples_rc_lib.dir\Release\ObsidianSamples_rc_lib.lib
+  ObsData.vcxproj -> D:\a\Samples\Samples\build\Release\ObsData.lib
+  ObsidianSamples.vcxproj -> D:\a\Samples\Samples\build\ObsidianSamples_artefacts\Release\Obsidian Samples_SharedCode.lib
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  juce_audio_plugin_client_AAX.cpp
+  juce_audio_plugin_client_AAX_utils.cpp
+  juce_audio_plugin_client_ARA.cpp
+  juce_audio_plugin_client_LV2.cpp
+  juce_audio_plugin_client_Standalone.cpp
+  juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_VST2.cpp
+  juce_audio_plugin_client_VST3.cpp
+  Generating code
+  Finished generating code
+  ObsidianSamples_Standalone.vcxproj -> D:\a\Samples\Samples\build\ObsidianSamples_artefacts\Release\Standalone\Obsidian Samples.exe
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  Checking File Globs
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  obs_tests_rc_lib.vcxproj -> D:\a\Samples\Samples\build\obs_tests_rc_lib.dir\Release\obs_tests_rc_lib.lib
+  ObsData.vcxproj -> D:\a\Samples\Samples\build\Release\ObsData.lib
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  Tests.cpp
+  Library.cpp
+  Prefs.cpp
+  Player.cpp
+  Browse.cpp
+  juce_audio_utils.cpp
+  juce_audio_processors.cpp
+  juce_gui_extra.cpp
+  juce_gui_basics.cpp
+  juce_gui_basics_2.cpp
+D:\a\Samples\Samples\build\_deps\juce-src\modules\juce_gui_basics\juce_gui_basics.cpp(61): warning : This version of JUCE does not use the splash screen, the flag JUCE_DISPLAY_SPLASH_SCREEN is ignored [D:\a\Samples\Samples\build\obs_tests.vcxproj]
+  juce_gui_basics_3.cpp
+  juce_gui_basics_4.cpp
+  juce_gui_basics_5.cpp
+  juce_graphics.cpp
+  juce_graphics_Harfbuzz.cpp
+  juce_events.cpp
+  juce_core.cpp
+  juce_core_CompilationTime.cpp
+  juce_data_structures.cpp
+  juce_audio_processors_headless.cpp
+  juce_audio_processors_headless_ara.cpp
+  juce_audio_processors_headless_lv2_libs.cpp
+  juce_audio_basics.cpp
+  juce_audio_formats.cpp
+  juce_audio_devices.cpp
+  juce_dsp.cpp
+  juce_javascript.cpp
+  juce_graphics_Sheenbidi.c
+  juce_graphics_libjpg_1.c
+  juce_graphics_libjpg_2.c
+  juce_graphics_libjpg_3.c
+  juce_graphics_libpng.c
+  juce_graphics_libwebp_dec.c
+  juce_graphics_libwebp_dsp_dec.c
+  juce_graphics_libwebp_dsp_dec_avx2.c
+  juce_graphics_libwebp_dsp_dec_sse41.c
+  juce_graphics_libwebp_dsp_enc.c
+  juce_graphics_libwebp_dsp_enc_avx2.c
+  juce_graphics_libwebp_dsp_enc_sse41.c
+  juce_graphics_libwebp_enc.c
+  juce_graphics_libwebp_sharpyuv.c
+  juce_graphics_libwebp_utils.c
+  juce_graphics_lunasvg.c
+  juce_core_zlib.c
+  juce_audio_formats_flac_1.c
+  juce_audio_formats_flac_2.c
+  juce_audio_formats_ogg.c
+  juce_audio_formats_opus.c
+  juce_audio_formats_opusfile.c
+  juce_audio_formats_vorbis.c
+  obs_tests.vcxproj -> D:\a\Samples\Samples\build\obs_tests_artefacts\Release\obs_tests.exe
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  Checking File Globs
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  obs_screens_rc_lib.vcxproj -> D:\a\Samples\Samples\build\obs_screens_rc_lib.dir\Release\obs_screens_rc_lib.lib
+  ObsData.vcxproj -> D:\a\Samples\Samples\build\Release\ObsData.lib
+  Building Custom Rule D:/a/Samples/Samples/CMakeLists.txt
+  Screens.cpp
+  Library.cpp
+  Prefs.cpp
+  Player.cpp
+  Browse.cpp
+  Look.cpp
+  juce_audio_utils.cpp
+  juce_audio_processors.cpp
+  juce_gui_extra.cpp
+  juce_gui_basics.cpp
+D:\a\Samples\Samples\build\_deps\juce-src\modules\juce_gui_basics\juce_gui_basics.cpp(61): warning : This version of JUCE does not use the splash screen, the flag JUCE_DISPLAY_SPLASH_SCREEN is ignored [D:\a\Samples\Samples\build\obs_screens.vcxproj]
+  juce_gui_basics_2.cpp
+  juce_gui_basics_3.cpp
+  juce_gui_basics_4.cpp
+  juce_gui_basics_5.cpp
+  juce_graphics.cpp
+  juce_graphics_Harfbuzz.cpp
+  juce_events.cpp
+  juce_core.cpp
+  juce_core_CompilationTime.cpp
+  juce_data_structures.cpp
+  juce_audio_processors_headless.cpp
+  juce_audio_processors_headless_ara.cpp
+  juce_audio_processors_headless_lv2_libs.cpp
+  juce_audio_basics.cpp
+  juce_audio_formats.cpp
+  juce_audio_devices.cpp
+  juce_dsp.cpp
+  juce_javascript.cpp
+  juce_graphics_Sheenbidi.c
+  juce_graphics_libjpg_1.c
+  juce_graphics_libjpg_2.c
+  juce_graphics_libjpg_3.c
+  juce_graphics_libpng.c
+  juce_graphics_libwebp_dec.c
+  juce_graphics_libwebp_dsp_dec.c
+  juce_graphics_libwebp_dsp_dec_avx2.c
+  juce_graphics_libwebp_dsp_dec_sse41.c
+  juce_graphics_libwebp_dsp_enc.c
+  juce_graphics_libwebp_dsp_enc_avx2.c
+  juce_graphics_libwebp_dsp_enc_sse41.c
+  juce_graphics_libwebp_enc.c
+  juce_graphics_libwebp_sharpyuv.c
+  juce_graphics_libwebp_utils.c
+  juce_graphics_lunasvg.c
+  juce_core_zlib.c
+  juce_audio_formats_flac_1.c
+  juce_audio_formats_flac_2.c
+  juce_audio_formats_ogg.c
+  juce_audio_formats_opus.c
+  juce_audio_formats_opusfile.c
+  juce_audio_formats_vorbis.c
+  obs_screens.vcxproj -> D:\a\Samples\Samples\build\obs_screens_artefacts\Release\obs_screens.exe
