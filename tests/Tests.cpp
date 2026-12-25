@@ -132,7 +132,7 @@ static void testPrefs()
 
 int main (int argc, char** argv)
 {
-    ScopedJuceInitialiser_GUI gui; const File tmp = File::getSpecialLocation (File::tempDirectory).getChildFile ("obsidian samples test"); tmp.deleteRecursively(); tmp.createDirectory(); StringArray args (argv + 1, argc - 1); const bool all = ! args.contains ("folder"); if (args[0] == "make") { const File f = File::getCurrentWorkingDirectory().getChildFile (args[1]); say ("made " + String (made::library (f)) + " sounds in " + f.getFullPathName()); return 0; }
+    ScopedJuceInitialiser_GUI gui; const File tmp = File::getSpecialLocation (File::tempDirectory).getNonexistentChildFile ("obsidian samples test", {}); tmp.createDirectory(); StringArray args (argv + 1, argc - 1); const bool all = ! args.contains ("folder"); if (args[0] == "make") { const File f = File::getCurrentWorkingDirectory().getChildFile (args[1]); say ("made " + String (made::library (f)) + " sounds in " + f.getFullPathName()); return 0; }
     if (all) { testReading (tmp); testPlayer (tmp); testPrefs(); }
     // a small pack made here, with a wrong tempo in one name
     const File made = tmp.getChildFile ("Samples"); for (auto n : { "Test Kit/Kicks/TK_Kick_01.wav", "Test Kit/Snares/TK_Snare_Hard.wav", "Test Kit/808s/TK_808_Deep_C.wav" }) writeWav (made, n, 24, false, 2, 44100, 0.6, 80); writeWav (made, "Test Kit/Melody Loops/TK_Night_140BPM_Amin.wav", 16, false, 2, 44100, 240.0 / 140 * 4, 220); writeWav (made, "Test Kit/Melody Loops/TK_Wrong_90BPM_C#min.wav", 16, false, 2, 44100, 240.0 / 89 * 8, 220); writeMidi (made, "Test Kit/MIDI/TK_Chords_120BPM_Dmin.mid", 120, 16); made.getChildFile ("Test Kit/Broken/TK_Broken.wav").create(); made.getChildFile ("Test Kit/readme.txt").replaceWithText ("hello");

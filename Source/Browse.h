@@ -26,7 +26,7 @@ public:
     // What to put above the list: id and name. In a pack that is the words of the kind you are on. Your own folders
     // and Favourites show their kinds first, and the words of the chosen kind in a second row.
     using Words = std::vector<std::pair<juce::String, juce::String>>;
-    Words words(), more(); juce::String chosen (bool second) const { return second || onlyKind().isNotEmpty() ? sub : word; } void pick (const juce::String& id, bool second);
+    Words words(), more(); juce::String chosen (bool second) const { return second || facts().only.isNotEmpty() || facts().deep ? sub : word; } void pick (const juce::String& id, bool second);
     std::vector<std::pair<int, int>> bubbles() { list(); return sets; }
     bool inner (int row) const { return row >= in.first && row <= in.second; }
     bool canFold() const { return form == "all" && q.isEmpty() && kit.isEmpty() && ! ownList(); }
@@ -43,7 +43,10 @@ public:
     // moving around
     void toKind (const juce::String& id); void toBag (const juce::String& id); void toPack (const juce::String& pack); void toSound (int); void search (const juce::String&); void unfilter() { form = "all"; key = {}; order = "name"; }
 private:
+    // what there is to choose from here, worked out once
+    struct Facts { juce::String key; std::map<juce::String, std::set<juce::String>> bag; int sets = 0; juce::String only; bool deep = false; Words finer; };
+    const Facts& facts() const; mutable Facts known;
     void refresh(); bool fits (const Sound&, bool anyPack) const; static bool found (const Sound&, const std::vector<std::string>&);
-    std::vector<int> pool(); juce::String place() const, biggest() const, onlyKind() const; std::map<juce::String, std::set<juce::String>> inBag() const; int favSets() const; Words wordsOf (const juce::String& kind, std::function<bool (const char*)>) const;
+    std::vector<int> pool(); juce::String place() const, biggest() const; Words wordsOf (const juce::String& kind, std::function<bool (const char*)>) const;
     Prefs& prefs; std::vector<Item> items; std::vector<std::pair<int, int>> sets; std::pair<int, int> in { 1, 0 }; std::map<juce::String, int> counts; juce::String listKey, countKey, placeKey, wasKind { "Drums" }, wasWord; bool moved = true; int total = 0;
 };
