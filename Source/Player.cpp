@@ -47,7 +47,7 @@ void Player::play (Sound::Ptr show, Sound::Ptr hear, double from, const Settings
 }
 void Player::stop() { ++ticket; { const ScopedLock l (lock); next.reset(); } halt = true; showing = false; where = 0; }
 void Player::change (const Settings& s) { Order o; { const ScopedLock l (lock); if (! showing || last.hear == nullptr) { last.set = s; return; } last.set = s; o = last; } play (o.show, o.hear, where, s); }
-void Player::soon (std::vector<File> f) { const ScopedLock l (lock); warm = std::move (f); notify(); }
+void Player::soon (std::vector<File> f) { { const ScopedLock l (lock); warm = std::move (f); } notify(); }
 void Player::throwAway() { for (auto& b : bin) delete b.exchange (nullptr); }
 
 void Player::run()
@@ -111,8 +111,8 @@ void Player::make (Order o)
         if (bend)
         {
             if (v->stretch == nullptr) { v->stretch = std::make_unique<Voice::Stretch> (7); v->stretch->presetDefault (2, (float) rate, true); v->stretch->setTransposeFactor ((float) (note * in.rate / rate), (float) (8000.0 / rate)); const int room = (int) (blockSize * jmax (1.0, v->step) * 3.0) + 64; v->inL.resize ((size_t) room); v->inR.resize ((size_t) room); }
-            const int warm = v->stretch->outputSeekLength ((float) v->step); std::vector<float> a ((size_t) warm), b ((size_t) warm); for (int i = 0; i < warm; ++i) { a[(size_t) i] = v->at (0, (int64) from + i); b[(size_t) i] = v->at (1, (int64) from + i); }
-            float* w[2] = { a.data(), b.data() }; v->stretch->outputSeek (w, warm); v->heard = from; v->pos = from + warm;
+            const int lead = v->stretch->outputSeekLength ((float) v->step); std::vector<float> a ((size_t) lead), b ((size_t) lead); for (int i = 0; i < lead; ++i) { a[(size_t) i] = v->at (0, (int64) from + i); b[(size_t) i] = v->at (1, (int64) from + i); }
+            float* w[2] = { a.data(), b.data() }; v->stretch->outputSeek (w, lead); v->heard = from; v->pos = from + lead;
         }
         if (! inSong || ahead > 0.5 || beatIn (0.0) < v->startBeat) break;
     }
