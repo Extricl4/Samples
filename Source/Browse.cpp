@@ -106,7 +106,7 @@ std::vector<std::pair<String, String>> Browse::words()
         std::set<String> f; for (auto& id : bag()) if (const int i = all->find (id); i >= 0) f.insert (all->sounds[(size_t) i]->tile); int favSets = 0; if (kind == "Fav") for (auto& g : all->groups) if (prefs.isFav ("g|" + g.id)) ++favSets;
         if ((int) f.size() + favSets > 1) { o.push_back ({ {}, "All" }); for (auto& k : kinds()) if (f.count (k.id)) o.push_back ({ k.id, k.name }); if (favSets) o.push_back ({ "Sets", "Kits and sets" }); }
     }
-    else if (kind.isNotEmpty()) { o.push_back ({ {}, "All" }); for (auto& k : kinds()) if (kind == k.id) for (auto* p : k.words) if (count (kind + "|" + p) > 0) o.push_back ({ p, p }); }
+    else if (kind.isNotEmpty()) { o.push_back ({ {}, "All" }); for (auto& k : kinds()) if (kind == k.id) for (auto* p : k.words) if (count (kind + "|" + p) > 0) o.push_back ({ p, p }); if (o.size() < 2) o.clear(); }
     return o;
 }
 

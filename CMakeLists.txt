@@ -77,7 +77,7 @@ if(OBS_TESTS)
 
     # the whole window: pictures of it, and a robot that clicks through everything
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/Source/MainView.cpp)
-    juce_add_gui_app(obs_screens PRODUCT_NAME "obs_screens")
+    juce_add_console_app(obs_screens PRODUCT_NAME "obs_screens")
     target_sources(obs_screens PRIVATE tests/Screens.cpp ${OBS_ENGINE} Source/Look.cpp)
     target_include_directories(obs_screens PRIVATE Source)
     target_compile_definitions(obs_screens PRIVATE ${OBS_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)

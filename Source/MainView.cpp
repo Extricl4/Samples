@@ -28,7 +28,7 @@ public:
         return any;
     }
     void mouseMove (const MouseEvent& e) override { point (e.position); } void mouseEnter (const MouseEvent& e) override { point (e.position); } void mouseExit (const MouseEvent&) override { hover (0, {}); }
-    void mouseDown (const MouseEvent& e) override { point (e.position); down = hotId; pulled = false; if (down != 0) repaint(); }
+    void mouseDown (const MouseEvent& e) override { point (e.position); down = hotId; pulled = false; quietId = hotId; hideTip(); if (down != 0) repaint(); }
     void mouseDrag (const MouseEvent& e) override { if (! pulled && down != 0 && e.getDistanceFromDragStart() > 6) { pulled = true; for (auto& z : zones()) if (z.id == down && z.drag) { auto f = z.drag; down = 0; f(); return; } } }
     void mouseUp (const MouseEvent& e) override { const int id = down; down = 0; repaint(); if (id == 0 || pulled) return; for (auto& z : zones()) if (z.id == id && z.r.contains (e.position)) { if (z.click) { auto f = z.click; f (e); } return; } }
     virtual std::vector<Zone> zones() = 0;
@@ -36,7 +36,8 @@ public:
     void hover (int id, const String& t);
     // tells the tests where something is
     Rectangle<float> placeOf (int id) { for (auto& z : zones()) if (z.id == id) return z.r; return {}; }
-    int hotId = 0, down = 0;
+    void look() { if (isShowing() && isMouseOver() && ! ui.testing) point (getMouseXYRelative().toFloat()); }
+    int hotId = 0, down = 0, quietId = 0; void hideTip();
 protected:
     // round button with a line icon
     void button (Graphics& g, int id, Rectangle<float> r, Icon i, float size, Colour c, Colour onHover = white, Colour behind = hi, float turn = 0) { const float a = glow (id); pill (g, r, behind.withMultipliedAlpha (a)); draw (g, i, r, size * press (id), mix (c, onHover, a), turn); }
@@ -54,9 +55,10 @@ private:
     String text; float since = 0, alpha = 0; Rectangle<int> area;
 };
 
+void MainView::Panel::hideTip() { ui.tip->show ({}, {}); }
 void MainView::Panel::hover (int id, const String& t)
 {
-    if (id != hotId) { hotId = id; repaint(); } Rectangle<int> r; if (t.isNotEmpty()) for (auto& z : zones()) if (z.id == id) r = ui.getLocalArea (this, z.r.toNearestInt()); ui.tip->show (id == 0 ? String() : t, r);
+    if (id != hotId) { hotId = id; quietId = 0; repaint(); } if (id == quietId && id != 0) return; Rectangle<int> r; if (t.isNotEmpty()) for (auto& z : zones()) if (z.id == id) r = ui.getLocalArea (this, z.r.toNearestInt()); ui.tip->show (id == 0 ? String() : t, r);
 }
 
 // text boxes
@@ -334,14 +336,15 @@ public:
     void layout()
     {
         const float h = (float) getHeight(), cy = h * 0.5f; prevR = { 14, cy - 22, 44, 44 }; playR = { 64, cy - 31, 62, 62 }; nextR = { 132, cy - 22, 44, 44 }; float r = (float) getWidth() - 14; optR = { r - 40, cy - 20, 40, 40 }; r -= 50; const float vw = ui.mid() ? 64.0f : 88.0f; volR = { r - vw - 28, cy - 14, vw + 28, 28 }; r -= vw + 38; starR = { r - 40, cy - 20, 40, 40 }; r -= 50 + 6;
-        const float x = 194; waveR = { x, cy - 39.5f + 33, r - x, 46 }; const float y = cy - 39.5f; timeR = { r - 4 - 112, y, 112, 28 }; const auto* s = ui.selected.get(); const String name = s != nullptr ? s->title : String ("Pick a sound"), pack = s != nullptr ? ui.where.all->packName (s->pack) : String(); const bool kit = kitOf() >= 0; const float kw = kit ? std::ceil (width (font (13, 600), "Same kit")) + 24 : 0, room = timeR.getX() - 12 - (x + 4) - (kit ? kw + 12 : 0);
-        float pw = std::ceil (width (font (14, 500), pack)) + 1, nw = std::ceil (width (font (16.5f, 700), name)) + 1; if (nw + 12 + pw > room) { const float over = nw + 12 + pw - room, share = over * pw / (nw + pw); pw = jmax (40.0f, pw - share); nw = jmax (60.0f, room - 12 - pw); } nameR = { x + 4, y, nw, 28 }; packR = { nameR.getRight() + 12, y, pw, 28 }; kitR = kit ? Rectangle<float> (packR.getRight() + 12, y + 1, kw, 26) : Rectangle<float>();
+        const float x = 194; waveR = { x, cy - 39.5f + 33, r - x, 46 }; const float y = cy - 39.5f; const auto* s = ui.selected.get(); const String name = s != nullptr ? s->title : String ("Pick a sound"), pack = s != nullptr ? ui.where.all->packName (s->pack) : String(); const float tw = std::ceil (width (font (14, 500), timeText().replaceCharacters ("123456789", "000000000"))) + 3; timeR = { r - 4 - tw, y, tw, 28 };
+        const bool kit = kitOf() >= 0; const float kw = kit ? std::ceil (width (font (13, 600), "Same kit")) + 24 : 0, room = timeR.getX() - 14 - (x + 4); const float nw = jmin (std::ceil (width (font (16.5f, 700), name)) + 1, room - (kit ? kw + 12 : 0)); float pw = jmin (std::ceil (width (font (14, 500), pack)) + 1, room - nw - 12 - (kit ? kw + 12 : 0)); if (pw < 40) pw = 0;
+        nameR = { x + 4, y, nw, 28 }; packR = pw > 0 ? Rectangle<float> (nameR.getRight() + 12, y, pw, 28) : Rectangle<float>(); kitR = kit ? Rectangle<float> ((pw > 0 ? packR.getRight() : nameR.getRight()) + 12, y + 1, kw, 26) : Rectangle<float>();
     }
     void resized() override { layout(); }
     std::vector<Zone> zones() override
     {
         std::vector<Zone> z { { prevB, prevR, "Previous (Up arrow)", [this] (auto&) { ui.move (-1); }, {} }, { playB, playR, ui.player.playing() ? "Stop (Space)" : "Play (Space)", [this] (auto&) { ui.flip(); }, {} }, { nextB, nextR, "Next (Down arrow)", [this] (auto&) { ui.move (1); }, {} }, { optB, optR, "Playing options", [this] (auto&) { ui.openPop ("opts"); }, {} }, { volB, volR, {}, {}, {} } };
-        if (auto* s = ui.selected.get()) { const String id = s->id; auto take = [this, id] { ui.grab (StringArray (id), this); }; z.push_back ({ packB, packR, "Show this pack", [this] (auto&) { if (ui.selected != nullptr) { ui.where.toSound (ui.where.all->find (ui.selected->id)); ui.hop = true; ui.changed(); } }, {} }); z.push_back ({ starB, starR, "Favourite (F)", [this, id] (auto&) { ui.star (id); }, {} }); z.push_back ({ waveB, waveR, {}, [this] (const MouseEvent& e) { ui.play (jlimit (0.0, 0.99, (double) ((e.position.x - waveR.getX() - 4) / (waveR.getWidth() - 8)))); }, take }); if (! kitR.isEmpty()) z.push_back ({ kitB, kitR, "Show every sound in this drum kit", [this] (auto&) { const int k = kitOf(); if (k >= 0) { ui.hop = true; ui.where.kit = ui.where.all->groups[(size_t) k].id; ui.where.open = ui.where.q = {}; ui.changed(); } }, {} }); }
+        if (auto* s = ui.selected.get()) { const String id = s->id; auto take = [this, id] { ui.grab (StringArray (id), this); }; if (! packR.isEmpty()) z.push_back ({ packB, packR, "Show this pack", [this] (auto&) { if (ui.selected != nullptr) { ui.where.toSound (ui.where.all->find (ui.selected->id)); ui.hop = true; ui.changed(); } }, {} }); z.push_back ({ starB, starR, "Favourite (F)", [this, id] (auto&) { ui.star (id); }, {} }); z.push_back ({ waveB, waveR, {}, [this] (const MouseEvent& e) { ui.play (jlimit (0.0, 0.99, (double) ((e.position.x - waveR.getX() - 4) / (waveR.getWidth() - 8)))); }, take }); if (! kitR.isEmpty()) z.push_back ({ kitB, kitR, "Show every sound in this drum kit", [this] (auto&) { const int k = kitOf(); if (k >= 0) { ui.hop = true; ui.where.kit = ui.where.all->groups[(size_t) k].id; ui.where.open = ui.where.q = {}; ui.changed(); } }, {} }); }
         return z;
     }
     void mouseDown (const MouseEvent& e) override { ui.grabKeyboardFocus(); Panel::mouseDown (e); if (down == volB) { sliding = true; slide (e.position.x); } }
@@ -361,7 +364,8 @@ public:
         const bool on = ui.prefs.keepGoing || ui.prefs.repeat || ui.prefs.matchTempo || ui.prefs.pitch != 0; button (g, optB, optR, options, 21, on ? cream : icon, on ? cream : white, Colour (0xff33373b));
     }
     double lengthOf (const Sound& s) const { if (s.sec == "midi") return s.beats * 60.0 / (s.bpm > 0 ? s.bpm : s.midiBpm > 0 ? s.midiBpm : 120.0); return ui.list->shown (s).seconds; }
-    void paintTime (Graphics& g) { auto* s = ui.selected.get(); if (s == nullptr || s->bad) return; auto f = font (14, 500); f.setFeatureSetting ({ FontFeatureTag ("tnum"), 1 }); const double len = ui.player.length(); look::words (g, ui.player.playing() && len > 0 ? String (ui.player.position() * len, 1) + " / " + lasting (len) : lengthOf (*s) > 0 ? lasting (lengthOf (*s)) : String(), timeR, f, dim, Justification::centredRight); }
+    String timeText() const { auto* s = ui.selected.get(); if (s == nullptr || s->bad) return {}; const double len = ui.player.length(); return ui.player.playing() && len > 0 ? String (ui.player.position() * len, 1) + " / " + lasting (len) : lengthOf (*s) > 0 ? lasting (lengthOf (*s)) : String(); }
+    void paintTime (Graphics& g) { auto f = font (14, 500); f.setFeatureSetting ({ FontFeatureTag ("tnum"), 1 }); look::words (g, timeText(), timeR.withTrimmedLeft (-6), f, dim, Justification::centredRight); }
     void paintWave (Graphics& g)
     {
         auto* sel = ui.selected.get(); if (sel == nullptr) return; auto& s = const_cast<Sound&> (ui.list->shown (*sel)); const auto r = waveR.reduced (4, 0); const bool live = ui.player.playing(); const float at = live ? (float) ui.player.position() : 1.0f; auto p = s.big(); if (p == nullptr) { ui.library.wantShape (&s, true); p = s.small(); }
@@ -502,7 +506,7 @@ Player::Settings MainView::settings() const { return { prefs.repeat, prefs.match
 // after anything changed about where you are
 void MainView::changed (bool jump)
 {
-    where.list(); const bool fresh = where.isNew(); spot = -1; spotIn(); if (fresh || jump || hop) { if (hop && spot >= 0) list->centre (spot); else if (fresh || jump) list->toTop(); } hop = false; list->settle(); top->layout(); words->layout(); side->repaint(); top->repaint(); words->repaint(); list->repaint(); deck->repaint(); if (pop->isVisible()) pop->repaint();
+    where.list(); const bool fresh = where.isNew(); spot = -1; spotIn(); if (fresh || jump || hop) { if (hop && spot >= 0) list->centre (spot); else if (fresh || jump) list->toTop(); } hop = false; list->settle(); top->layout(); words->layout(); side->repaint(); top->repaint(); words->repaint(); list->repaint(); deck->repaint(); if (pop->isVisible()) pop->repaint(); for (Panel* p : std::initializer_list<Panel*> { side.get(), top.get(), words.get(), list.get(), deck.get() }) p->look();
 }
 
 void MainView::changeListenerCallback (ChangeBroadcaster* c)
@@ -607,7 +611,7 @@ void MainView::frame (double t)
 {
     const float dt = last > 0 ? (float) jlimit (0.0, 0.1, t - last) : 0.016f; last = t; clock += dt; for (Panel* p : std::initializer_list<Panel*> { side.get(), top.get(), words.get(), list.get(), deck.get(), pop.get() }) if (p->isVisible()) { p->step (dt); if (p->animate (dt)) p->repaint(); } tip->step (dt, *this);
     if (flash.isNotEmpty() && clock > flashUntil) { flash = {}; if (dragged.isEmpty()) dragging = false; side->repaint(); }
-    if (player.playing()) { deck->repaint (deck->waveR.getUnion (deck->timeR).getSmallestIntegerContainer()); if (const auto r = list->waveArea(); ! r.isEmpty()) list->repaint (r); }
+    if (player.playing()) { deck->repaint (deck->waveR.getUnion (deck->timeR.withTrimmedLeft (-12)).getSmallestIntegerContainer()); if (const auto r = list->waveArea(); ! r.isEmpty()) list->repaint (r); }
     if (const int e = player.finished(); e != endings) { endings = e; if (! (prefs.keepGoing && move (1, true))) { list->repaint(); deck->repaint(); } } else if (nextAt > 0 && clock > nextAt && player.playing() && prefs.keepGoing) { nextAt = 0; if (player.length() * (1 - player.position()) > 0.2 && ! move (1, true)) stop(); }
     if (const int s = library.shapes; s != shapes) { shapes = s; list->repaint(); deck->repaint (deck->waveR.getSmallestIntegerContainer()); }
     if (library.busy()) { if (where.all->sounds.empty()) list->repaint(); if (pop->isVisible()) pop->repaint(); }
