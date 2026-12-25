@@ -38,8 +38,7 @@ Set-Content receiver.ps1 $form
 $rec = Start-Process powershell -ArgumentList '-STA', '-ExecutionPolicy', 'Bypass', '-File', "$pwd\receiver.ps1" -PassThru
 $app = Start-Process $exe -PassThru; Start-Sleep 12; $app.Refresh()
 # a real folder window to drop into
-$into = "$pwd\drop here"; New-Item -ItemType Directory -Force $into | Out-Null; Start-Process explorer.exe "`"$into`""; Start-Sleep 5
-$ex = [M]::FindWindow('CabinetWClass', $null); [M]::MoveWindow($ex, 640, 440, 384, 280, $true) | Out-Null; Start-Sleep 1; Say "folder window $ex"
+$into = "$pwd\drop here"; New-Item -ItemType Directory -Force $into | Out-Null
 function Shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$pwd/pictures/$n.png") }
 $h = $app.MainWindowHandle; [M]::SetForegroundWindow($h) | Out-Null; $o = New-Object M+P; [M]::ClientToScreen($h, [ref]$o) | Out-Null
 Say "window inside starts at $($o.X), $($o.Y), screen $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
@@ -50,16 +49,23 @@ $bad = 0
 Shot 'real-app'
 Go 400 262; Btn 2; Btn 4; Start-Sleep -Milliseconds 700; Shot 'real-click'
 1..3 | ForEach-Object { Btn 0x800 -120 }; Start-Sleep 1; Shot 'real-scroll'; 1..3 | ForEach-Object { Btn 0x800 120 }; Start-Sleep 1
-Pull 400 262 (880 - $o.X) (250 - $o.Y); Start-Sleep 1
-if ((Test-Path $got) -and (Get-Content $got | Where-Object { Test-Path $_ })) { Say "Dragging out works: $(Get-Content $got -First 1)" } else { Say 'FAILED: nothing arrived in the other program'; $bad++ }
-if (Test-Path "$got.log") { Say "it saw: $(Get-Content "$got.log" -First 1), $((Get-Content "$got.log").Count) times, last $(Get-Content "$got.log" -Tail 1)" }
-[M]::SetWindowPos($ex, [IntPtr](-1), 640, 440, 384, 280, 0) | Out-Null; Start-Sleep 1; Shot 'real-before-folder'
-Pull 400 262 (900 - $o.X) (640 - $o.Y); Start-Sleep 2; Shot 'real-folder'
-$c = Get-ChildItem $into; if ($c.Count -ge 1) { Say "Dragging into a folder works: $($c[0].Name)" } else { Say 'FAILED: nothing arrived in the folder'; $bad++ }
-(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }; Start-Sleep 1; [M]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1
+function Front { (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }; Start-Sleep 1; [M]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1 }
+function OpenFolder { Start-Process explorer.exe "`"$into`""; Start-Sleep 4 }
+# the very first drag goes into a real folder window, the way a sound goes into a project
+OpenFolder; [M]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1; Shot 'real-before-folder'
+Pull 400 262 (870 - $o.X) (560 - $o.Y); Start-Sleep 2; Shot 'real-folder'
+$c = Get-ChildItem $into; if ($c.Count -eq 1) { Say "First drag, into a folder, works: $($c[0].Name)" } else { Say "FAILED: $($c.Count) files arrived in the folder"; $bad++ }
+Front
 Pull 400 262 100 88; Start-Sleep 2; Shot 'real-favourite'
-$fav = (Get-Content "$data/settings.json" -Raw | ConvertFrom-Json).favourites
-if ($fav.Count -ge 1) { Say "Dragging onto Favourites works: $($fav[0])" } else { Say 'FAILED: the favourite was not saved'; $bad++ }
+$fav = @((Get-Content "$data/settings.json" -Raw | ConvertFrom-Json).favourites)
+if ($fav.Count -eq 1) { Say "Dragging onto Favourites works: $($fav[0])" } else { Say "FAILED: $($fav.Count) favourites were saved"; $bad++ }
+OpenFolder; [M]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1
+Pull 400 314 (870 - $o.X) (560 - $o.Y); Start-Sleep 2
+$c = Get-ChildItem $into; if ($c.Count -eq 2) { Say "And again: $($c.Name -join ', ')" } else { Say "FAILED: $($c.Count) files in the folder after the second drag"; $bad++ }
+Front
+# a small window made by this script, only to see what other programs are offered
+1..2 | ForEach-Object { Pull 400 262 (880 - $o.X) (250 - $o.Y) }
+if (Test-Path "$got.log") { Say "a pretend program saw: $(Get-Content "$got.log" -First 1), $(@(Get-Content "$got.log").Count) times, last: $(Get-Content "$got.log" -Tail 1), dropped: $(Test-Path $got)" }
 $app.Refresh(); if ($app.HasExited) { Say "FAILED: the app stopped with code $($app.ExitCode)"; $bad++ } else { Say "The app uses $([math]::Round($app.WorkingSet64 / 1MB)) MB of memory"; $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(8000)) { Say 'FAILED: the app did not close'; $app.Kill(); $bad++ } else { "and closes, code $($app.ExitCode)" } }
 if (-not $rec.HasExited) { $rec.Kill() }
 exit $bad
