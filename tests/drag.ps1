@@ -31,7 +31,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 `$see = { 'over: ' + (`$_.Data.GetFormats() -join ',') + ' allowed ' + `$_.AllowedEffect | Out-File -Append '$got.log'; if (`$_.Data.GetDataPresent('FileDrop')) { `$_.Effect = 'Copy' } }
 `$f.Add_DragEnter(`$see)
 `$f.Add_DragOver(`$see)
-`$f.Add_DragDrop({ `$_.Data.GetData('FileDrop') | Out-File -Append '$got' })
+`$f.Add_DragDrop({ try { 'let go' | Out-File -Append '$got.log'; `$d = `$_.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop); [IO.File]::AppendAllLines('$got', [string[]]`$d) } catch { `$_ | Out-File -Append '$got.log' } })
 [System.Windows.Forms.Application]::Run(`$f)
 "@
 Set-Content receiver.ps1 $form
@@ -52,11 +52,11 @@ Go 400 262; Btn 2; Btn 4; Start-Sleep -Milliseconds 700; Shot 'real-click'
 1..3 | ForEach-Object { Btn 0x800 -120 }; Start-Sleep 1; Shot 'real-scroll'; 1..3 | ForEach-Object { Btn 0x800 120 }; Start-Sleep 1
 Pull 400 262 (880 - $o.X) (250 - $o.Y); Start-Sleep 1
 if ((Test-Path $got) -and (Get-Content $got | Where-Object { Test-Path $_ })) { Say "Dragging out works: $(Get-Content $got -First 1)" } else { Say 'FAILED: nothing arrived in the other program'; $bad++ }
-if (Test-Path "$got.log") { Say "it saw: $(Get-Content "$got.log" -First 1), $((Get-Content "$got.log").Count) times" }
+if (Test-Path "$got.log") { Say "it saw: $(Get-Content "$got.log" -First 1), $((Get-Content "$got.log").Count) times, last $(Get-Content "$got.log" -Tail 1)" }
 [M]::SetWindowPos($ex, [IntPtr](-1), 640, 440, 384, 280, 0) | Out-Null; Start-Sleep 1; Shot 'real-before-folder'
 Pull 400 262 (900 - $o.X) (640 - $o.Y); Start-Sleep 2; Shot 'real-folder'
 $c = Get-ChildItem $into; if ($c.Count -ge 1) { Say "Dragging into a folder works: $($c[0].Name)" } else { Say 'FAILED: nothing arrived in the folder'; $bad++ }
-[M]::SetWindowPos($ex, [IntPtr](-2), 0, 2000, 384, 280, 0) | Out-Null; Start-Sleep 1
+(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }; Start-Sleep 1; [M]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1
 Pull 400 262 100 88; Start-Sleep 2; Shot 'real-favourite'
 $fav = (Get-Content "$data/settings.json" -Raw | ConvertFrom-Json).favourites
 if ($fav.Count -ge 1) { Say "Dragging onto Favourites works: $($fav[0])" } else { Say 'FAILED: the favourite was not saved'; $bad++ }
