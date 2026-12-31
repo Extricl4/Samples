@@ -1,0 +1,11 @@
+{
+ "build": 14,
+ "zip": "update-14.zip",
+ "sha256": "28231561e103f9def69762f0ca365dffb4bd1b0d0fc6cebd45b704673d9d2558",
+ "size": 10053317,
+ "notes": [
+  "Your Ghosthack packs are sorted: clear names, BPM and key, and in the right sections.",
+  "New sections: Drones, Atmospheres, Foley, Braams, Abstract, and Loops with ticking and pulses.",
+  "Wrong keys in Cinematic Orchestra are corrected, checked by listening to every loop and chord."
+ ]
+}
