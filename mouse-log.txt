@@ -1,0 +1,28 @@
+::notice::GitHub offers 14
+GitHub offers 14
+::notice::good: a program has the plugin open
+good: a program has the plugin open
+::notice::good: the new version is fetched by itself
+good: the new version is fetched by itself
+::notice::good: and nothing is changed before the button is pressed
+good: and nothing is changed before the button is pressed
+::notice::the window is 780 x 640
+the window is 780 x 640
+::notice::good: the app is the new one
+good: the app is the new one
+::notice::good: the plugin is the new one, though it was open
+good: the plugin is the new one, though it was open
+::notice::good: and the old app still runs
+good: and the old app still runs
+::notice::good: Restart closes the old one
+good: Restart closes the old one
+::notice::good: and starts the new one
+good: and starts the new one
+::notice::good: with its window
+good: with its window
+::notice::good: and it closes normally
+good: and it closes normally
+::notice::good: no leftovers next to the app
+good: no leftovers next to the app
+::notice::good: the app remembers where it is
+good: the app remembers where it is
