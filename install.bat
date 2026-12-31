@@ -22,16 +22,16 @@ if errorlevel 1 (
 
 if exist "%DST%" rmdir /s /q "%DST%"
 if exist "%DST%" (
-    echo The old version is still in use. Close Cubase and try again.
+    echo The old version is still in use. Close your music program and try again.
     pause
     exit /b 1
 )
 xcopy /E /I /Y "%SRC%" "%DST%" >nul
 if errorlevel 1 (
-    echo Copying didn't work. Is Cubase still open? Close it and try again.
+    echo Copying didn't work. Is your music program still open? Close it and try again.
     pause
     exit /b 1
 )
 echo Installed: %DST%
-echo Start Cubase. The plugin is under Instruments, called Obsidian Samples.
+echo Start your music program. The plugin is under Instruments, called Obsidian Samples.
 pause

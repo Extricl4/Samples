@@ -1,0 +1,3 @@
+Updates by itself: when a new version is ready, a button shows up at the bottom left.
+The side buttons on your mouse go back and forward, and the list is right where you left it.
+Alt + Left and Alt + Right do the same.

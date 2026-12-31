@@ -1,6 +1,7 @@
 // The real window, clicked through by a robot:  obs_screens <where to put pictures> [samples folder]
 #include "../Source/MainView.h"
 #include "../Source/MainView.cpp"
+#include "Web.h"
 #include <iostream>
 
 static int fails = 0, good = 0;
@@ -62,6 +63,32 @@ static void rolling (Robot& r)
     v.list->toTop(); r.click (*v.list, MainView::List::idOf (2, MainView::List::rowP)); const String first = v.selected->id; for (int i = 0; i < 40; ++i) r.key (KeyPress::downKey); check (v.spot >= 40, "arrow keys move"); r.wait (0.4); const float y = v.list->yOf (v.spot); check (y >= 0 && y + 52 <= (float) v.list->getHeight(), "and the row stays in view"); for (int i = 0; i < 60; ++i) r.key (KeyPress::upKey); check (v.spot <= 1, "up to the top " + String (v.spot)); r.wait (0.4); check (v.list->pos == 0, "with its heading"); r.key (KeyPress::endKey); check (v.spot == (int) v.where.list().size() - 1, "End"); r.key (KeyPress::homeKey); check (v.spot <= 1, "Home"); r.key (KeyPress::spaceKey); const bool a = v.player.playing(); r.key (KeyPress::spaceKey); check (a != v.player.playing(), "Space stops and starts"); const bool f = v.prefs.isFav (v.selected->id); r.key ('f'); check (v.prefs.isFav (v.selected->id) != f, "F stars"); r.key ('f');
 }
 
+// buttons 4 and 5 on the side of the mouse
+static void sides (Robot& r)
+{
+    auto& v = r.v; auto& w = v.where; using L = MainView::List; auto nav = [&] (int i) { r.click (*v.side, MainView::Side::nav + i); r.wait (0.3); }; auto word = [&] (int i) { r.click (*v.words, MainView::Words::first + i); r.wait (0.3); };
+    auto press = [&] (int button, MainView::Panel& p) { const auto c = p.getLocalBounds().toFloat().getCentre(); const auto e = r.event (p, c, ModifierKeys (button), c); p.mouseMove (r.event (p, c, {}, c)); p.mouseDown (e); v.sideButtons.mouseDown (e); p.mouseUp (e); r.wait (0.3); }; auto back = [&] { press (ModifierKeys::backButtonModifier, *v.list); }; auto forward = [&] { press (ModifierKeys::forwardButtonModifier, *v.list); };
+    if (v.pop->isVisible()) v.openPop ({}); w.toPack ({}); v.top->box.setText ({}, true); nav (3); nav (1); if (w.word.isNotEmpty()) { w.toKind ("Drums"); v.changed(); } r.wheel (*v.list, -8); r.wait (0.8); const float down = v.list->pos; const String sound = v.selected->id; check (down > 300, "scrolled down");
+    word (2); const String two = w.word, sub = w.sub; check (two.isNotEmpty(), "a sub category"); r.wheel (*v.list, -3); r.wait (0.6); const float down2 = v.list->pos; nav (3); const String third = w.kind; back(); check (w.kind == "Drums" && w.word == two && w.sub == sub, "back to the sub category"); check (std::abs (v.list->pos - down2) < 1, "where the list was: " + String (v.list->pos) + " " + String (down2)); check (v.selected->id == sound, "a side button is not a click");
+    back(); check (w.kind == "Drums" && w.word.isEmpty() && std::abs (v.list->pos - down) < 1, "back again, also where it was: " + String (v.list->pos) + " " + String (down)); r.shot ("26 back"); forward(); check (w.word == two && std::abs (v.list->pos - down2) < 1, "forward"); forward(); check (w.kind == third, "forward again"); forward(); check (w.kind == third, "and there it ends");
+    back(); nav (4); const String four = w.kind; forward(); check (w.kind == four, "after going somewhere new there is no forward"); back(); check (w.word == two, "but there is a back");
+    for (auto s : { "d", "da", "dar", "dark" }) { v.top->box.setText (s, true); r.wait (0.02); } check (w.q == "dark", "typing"); back(); check (w.q.isEmpty() && w.word == two && v.top->box.getText().isEmpty(), "a whole word typed is one step back"); forward(); check (w.q == "dark" && v.top->box.getText() == "dark", "and one forward"); back();
+    v.openPop ("place"); r.wait (0.4); r.click (*v.pop, MainView::Pop::packBase + 2); r.wait (0.4); const String pack = w.pack; check (pack.isNotEmpty(), "in a pack"); v.openPop ("opts"); press (ModifierKeys::backButtonModifier, *v.pop); check (! v.pop->isVisible() && w.pack == pack, "back closes a card first"); back(); check (w.pack.isEmpty() && w.kind == "Drums", "out of the pack"); forward(); check (w.pack == pack, "and in");
+    { const int n = (int) v.prefs.folders.size(); v.newFolder ({}); v.side->finish(); r.wait (0.2); check ((int) v.prefs.folders.size() == n + 1, "a folder"); const String id = v.prefs.folders.back().id; w.toKind (id); v.changed(); nav (3); v.deleteFolder (id); r.wait (0.2); back(); check (w.kind != id && w.kind.isNotEmpty(), "a folder that is gone is skipped"); }
+    { int g = -1; auto& a = *w.all; for (int i = 0; i < (int) a.groups.size() && g < 0; ++i) if (a.groups[(size_t) i].what == "Drum kit") g = i; if (g >= 0) { const Sound* s = nullptr; for (auto& x : a.sounds) if (x->group == g) s = x.get(); w.toPack ({}); nav (1); w.kit = a.groups[(size_t) g].id; v.changed(); r.wait (0.3); const String kit = w.kit; check (s != nullptr && kit.isNotEmpty(), "in a kit"); back(); check (w.kit.isEmpty(), "out of the kit"); forward(); check (w.kit == kit, "back in the kit"); back(); } }
+    nav (1); nav (3); r.key (KeyPress::leftKey, ModifierKeys::altModifier); check (w.kind == "Drums", "Alt+Left"); r.key (KeyPress::rightKey, ModifierKeys::altModifier); check (w.kind == third, "Alt+Right"); for (int i = 0; i < 300; ++i) { w.toKind (i % 2 ? "Drums" : third); v.changed(); } check (v.path.size() <= 100, "it doesn't grow for ever"); for (int i = 0; i < 120; ++i) v.go (-1); check (v.here == 0, "back to the beginning"); back(); for (int i = 0; i < 120; ++i) v.go (1); check (v.here == (int) v.path.size() - 1, "and to the end"); w.toKind ("Drums"); v.changed(); r.wait (0.3);
+}
+
+// a new version arrives while the window is open
+static void updating (Robot& r, Web& web)
+{
+    auto& v = r.v; auto& u = v.setup.shared.updater; using U = Updater; auto until = [&] (U::State s) { for (int i = 0; i < 500 && u.state() != s; ++i) r.wait (0.02); r.wait (0.2); return u.state() == s; }; const File app = r.out.getChildFile ("app/Obsidian Samples.exe"); app.getParentDirectory().createDirectory(); app.replaceWithText ("old"); v.prefs.app = app.getFullPathName();
+    check (! v.side->news() && v.side->placeOf (MainView::Side::updateB).isEmpty(), "nothing to see without a new version"); v.openPop ("opts"); r.wait (0.4); r.shot ("27 version"); r.click (*v.pop, MainView::Pop::lookForB); check (until (U::offline), "no answer"); r.shot ("28 no answer"); web.offer (1000, Web::zip ({ { "Obsidian Samples.exe", "new" }, { "Obsidian Samples.vst3/x", "new" } })); r.click (*v.pop, MainView::Pop::lookForB); check (until (U::ready), "found"); r.shot ("29 found"); v.openPop ({}); r.wait (0.3);
+    check (v.side->news() && v.side->folders().getBottom() < v.side->placeOf (MainView::Side::updateB).getY(), "a button at the bottom, under everything"); { const auto was = v.getBounds(); for (auto z : { Point<int> (760, 520), Point<int> (780, 640), Point<int> (1240, 800) }) { v.setSize (z.x, z.y); r.wait (0.2); check (v.side->heading().getBottom() + v.side->rowH() < v.side->updateRow().getY(), "room for a folder above it at " + String (z.y)); } v.setBounds (was); r.wait (0.2); } r.over (*v.side, v.side->placeOf (MainView::Side::updateB).getCentre()); r.wait (0.3); r.shot ("30 update ready"); r.click (*v.side, MainView::Side::updateB); r.wait (0.4); check (v.pop->isVisible() && ! v.pop->placeOf (MainView::Pop::updateNow).isEmpty() && v.pop->getLocalBounds().toFloat().contains (v.pop->card), "a card says what is new"); r.shot ("31 what is new");
+    { const auto was = v.getBounds(); v.setSize (760, 520); r.wait (0.3); check (v.pop->getLocalBounds().toFloat().contains (v.pop->card), "it fits in a small window"); r.shot ("32 small"); v.openPop ("opts"); r.wait (0.3); check (v.pop->getLocalBounds().toFloat().contains (v.pop->card), "the options fit too"); r.shot ("33 options small"); v.openPop ("update"); v.setBounds (was); r.wait (0.3); }
+    if (! U::plugin().exists()) { r.click (*v.pop, MainView::Pop::updateNow); check (until (v.setup.shared.updater.isApp ? U::restart : U::done), "installed: " + u.problem()); check (app.loadFileAsString() == "new", "the app is the new one"); r.shot ("34 almost there"); if (v.setup.restart) { r.click (*v.pop, MainView::Pop::updateNow); } } v.openPop ({}); app.getParentDirectory().deleteRecursively();
+}
+
 // clicks everywhere, like a cat on the desk
 static void monkey (Robot& r, int count)
 {
@@ -69,7 +96,7 @@ static void monkey (Robot& r, int count)
     {
         MainView::Panel* all[] { v.side.get(), v.top.get(), v.words.get(), v.list.get(), v.list.get(), v.list.get(), v.deck.get(), v.subs.get() }; MainView::Panel* p = v.pop->isVisible() ? (MainView::Panel*) v.pop.get() : all[x.nextInt (8)]; auto z = p->zones(); if (z.empty()) { v.where.unfilter(); v.where.toKind ("Drums"); v.changed(); continue; } auto& q = z[(size_t) x.nextInt ((int) z.size())];
         if ((p == v.pop.get() && (q.id == MainView::Pop::addB || (q.id >= MainView::Pop::rootB && q.id < MainView::Pop::rootB + 10) || q.id == MainView::Pop::keyB || q.id == MainView::Pop::instB || q.id == MainView::Pop::deviceB)) || (p == v.top.get() && q.id == MainView::Top::add)) { if (p == v.pop.get()) v.openPop ({}); continue; }
-        const int act = x.nextInt (12); if (act < 7) { const auto c = q.r.getCentre(); const ModifierKeys m (ModifierKeys::leftButtonModifier | (act == 0 ? ModifierKeys::shiftModifier : act == 1 ? ModifierKeys::ctrlModifier : 0)); p->mouseMove (r.event (*p, c, {}, c)); p->mouseDown (r.event (*p, c, m, c)); p->mouseUp (r.event (*p, c, m, c)); }
+        const int act = x.nextInt (12); if (x.nextInt (12) == 0) { v.go (x.nextInt (3) == 0 ? 1 : -1); continue; } if (act < 7) { const auto c = q.r.getCentre(); const ModifierKeys m (ModifierKeys::leftButtonModifier | (act == 0 ? ModifierKeys::shiftModifier : act == 1 ? ModifierKeys::ctrlModifier : 0)); p->mouseMove (r.event (*p, c, {}, c)); p->mouseDown (r.event (*p, c, m, c)); p->mouseUp (r.event (*p, c, m, c)); }
         else if (act == 7) { r.wheel (*p, (float) (x.nextInt (9) - 4)); } else if (act == 8 && ! v.pop->isVisible()) { const int k[] { KeyPress::downKey, KeyPress::upKey, KeyPress::pageDownKey, KeyPress::leftKey, KeyPress::rightKey, KeyPress::spaceKey, KeyPress::endKey, 'f' }; v.keyPressed (KeyPress (k[x.nextInt (8)])); } else if (act == 9) { const char* s[] { "", "dark", "kick", "140", "c#m", "snare hard", "x", "808 " }; v.top->box.setText (s[x.nextInt (8)], true); } else if (act == 10 && q.drag) { q.drag(); const String d[] { "Fav", "new", "", v.prefs.folders.empty() ? String() : v.prefs.folders.back().id }; v.dropOn (d[x.nextInt (4)]); if (v.editing.isNotEmpty()) v.side->finish(); } else if (act == 11) { v.setSize (760 + x.nextInt (900), 520 + x.nextInt (500)); }
         if (i % 4 == 0) r.wait (0.02); if (i % 12 == 0) { r.look(); } if (v.prefs.folders.size() > 30) v.deleteFolder (v.prefs.folders.front().id);
         const auto& l = v.where.list(); if (v.spot >= (int) l.size()) check (false, "the picked row is gone"); for (auto& it : l) if (it.sound >= (int) v.where.all->sounds.size()) check (false, "a row without a sound");
@@ -77,17 +104,27 @@ static void monkey (Robot& r, int count)
     check (true, "monkey"); std::cout << "  " << count << " random clicks in " << String ((Time::getMillisecondCounterHiRes() - from) / 1000, 1) << " s, nothing broke" << std::endl;
 }
 
+static void pointAt (const String& s)
+{
+   #if JUCE_WINDOWS
+    _putenv_s ("OBS_UPDATE_TEST", s.toRawUTF8());
+   #else
+    setenv ("OBS_UPDATE_TEST", s.toRawUTF8(), 1);
+   #endif
+}
+
 int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI gui; const StringArray a (argv + 1, argc - 1); const File out = File::getCurrentWorkingDirectory().getChildFile (a[0]); out.createDirectory(); Library::dataFolder().getChildFile ("settings.json").deleteFile();
+    Web web; int restarts = 0; pointAt (web.at ("update.json")); Library::dataFolder().getChildFile ("update").deleteRecursively();
     {
         Shared shared; shared.prefs.first = false; Player player; player.prepare (48000, 512); std::atomic<bool> quit { false }; std::thread sound ([&] { AudioBuffer<float> b (2, 512); while (! quit) { b.clear(); player.process (b, {}); Thread::sleep (10); } });
         {
-            MainView v ({ shared, player, a.contains ("plugin"), [&] { return a.contains ("plugin") ? 174.0 : 0.0; }, [] { return String ("Focusrite USB ASIO"); }, {} }); v.testing = true; Robot r { v, out }; v.setSize (1240, 800); v.setVisible (true); if (a.contains ("window")) v.addToDesktop (ComponentPeer::windowHasTitleBar);
+            MainView v ({ shared, player, a.contains ("plugin"), [&] { return a.contains ("plugin") ? 174.0 : 0.0; }, [] { return String ("Focusrite USB ASIO"); }, {}, a.contains ("plugin") ? std::function<void()>() : [&] { restarts++; } }); shared.updater.isApp = ! a.contains ("plugin"); v.testing = true; Robot r { v, out }; v.setSize (1240, 800); v.setVisible (true); if (a.contains ("window")) v.addToDesktop (ComponentPeer::windowHasTitleBar);
             r.wait (0.5); r.shot ("00 first start"); if (a.size() > 1) { v.addFolders ({ File::getCurrentWorkingDirectory().getChildFile (a[1]).getFullPathName() }); r.wait (0.4); r.shot ("00 reading"); const auto t = Time::getMillisecondCounterHiRes(); while (shared.library.busy() || v.where.all->sounds.empty()) { r.wait (0.02); if (Time::getMillisecondCounterHiRes() - t > 90000) break; } std::cout << "  sounds: " << v.where.all->sounds.size() << std::endl;
-                if (a.contains ("small")) { v.setSize (980, 680); } tour (r); rolling (r); if (! a.contains ("quick")) monkey (r, a.contains ("long") ? 30000 : 4000); }
+                if (a.contains ("small")) { v.setSize (980, 680); } tour (r); rolling (r); sides (r); updating (r, web); if (! a.contains ("quick")) monkey (r, a.contains ("long") ? 30000 : 4000); }
         }
-        quit = true; sound.join();
+        check (a.contains ("plugin") || a.size() < 2 || restarts > 0 || Updater::plugin().exists(), "the app was asked to start again"); quit = true; sound.join();
     }
     std::cout << (fails ? String (fails) + " FAILED, " : String ("ALL GOOD: ")) << good << " checks" << std::endl; return fails ? 1 : 0;
 }

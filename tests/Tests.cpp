@@ -2,7 +2,9 @@
 #include "../Source/Library.h"
 #include "../Source/Prefs.h"
 #include "../Source/Player.h"
+#include "../Source/Updater.h"
 #include "Made.h"
+#include "Web.h"
 #include <iostream>
 using namespace juce;
 
@@ -130,10 +132,32 @@ static void testPrefs()
     Library::dataFolder().getChildFile ("settings.json").replaceWithText ("{ broken"); { Prefs p; check (p.folders.empty(), "a broken settings file does no harm"); }
 }
 
+static void testUpdates (const File& tmp)
+{
+    say ("Updates"); using U = Updater; const File keep = tmp.getChildFile ("update"), home = tmp.getChildFile ("my app"); home.createDirectory(); const File app = home.getChildFile ("Obsidian Samples.exe"); auto text = [] (const File& f) { return f.loadFileAsString(); };
+    auto until = [] (Updater& u, std::initializer_list<U::State> s, int ms = 8000) { for (int i = 0; i < ms / 5; ++i) { for (auto x : s) if (u.state() == x) return true; Thread::sleep (5); } return false; }; const std::map<String, String> good { { "Obsidian Samples.exe", "new app" }, { "Obsidian Samples.vst3/Contents/x86_64-win/Obsidian Samples.vst3", "new plugin" }, { "READ ME.txt", "hello" } };
+    Prefs prefs; prefs.app = app.getFullPathName(); Web web; const auto from = web.at ("update.json");
+    { U u (prefs, 7, from, keep); u.look(); check (until (u, { U::offline }), "nothing there: says so"); }
+    web.offer (7, Web::zip (good)); { U u (prefs, 7, from, keep); u.look(); check (until (u, { U::newest }) && ! u.waiting(), "the same version is the newest"); } web.offer (6, Web::zip (good)); { U u (prefs, 7, from, keep); u.look(); check (until (u, { U::newest }), "an older one is never offered"); }
+    web.put ("update.json", String ("<html>no</html>")); { U u (prefs, 7, from, keep); u.look(); check (until (u, { U::newest }) && ! u.waiting(), "nonsense is ignored"); }
+    web.offer (8, Web::zip (good), "http://127.0.0.1"); { U u (prefs, 7, from, keep); u.look(); check (until (u, { U::newest }), "a bad fingerprint is ignored"); }
+    web.offer (8, Web::zip (good), {}, "http://example.com/update-8.zip"); { U u (prefs, 7, from, keep); u.look(); check (until (u, { U::newest }), "a download from anywhere else is ignored"); }
+    web.offer (8, Web::zip (good), String::repeatedString ("ab", 32)); { U u (prefs, 7, from, keep); u.look(); check (until (u, { U::offline }) && ! keep.getChildFile ("8").exists(), "a changed download is thrown away"); }
+    web.offer (8, Web::zip (good)); web.cut = true; { U u (prefs, 7, from, keep); u.look(); check (until (u, { U::offline }) && ! keep.getChildFile ("8").exists(), "half a download is thrown away"); } web.cut = false;
+    { auto bad = good; bad["../../escaped.txt"] = "x"; web.offer (8, Web::zip (bad)); U u (prefs, 7, from, keep); u.look(); check (until (u, { U::offline }) && ! tmp.getChildFile ("escaped.txt").exists() && ! keep.getChildFile ("8").exists(), "a zip that writes elsewhere is refused"); }
+    { auto bad = good; bad.erase ("Obsidian Samples.exe"); web.offer (8, Web::zip (bad)); U u (prefs, 7, from, keep); u.look(); check (until (u, { U::offline }), "a zip without the app is refused"); }
+    { String big; Random x (3); for (int i = 0; i < 60000; ++i) big << String::charToString ((juce_wchar) ('a' + x.nextInt (26))); auto b = good; b["big"] = big; web.offer (8, Web::zip (b)); web.slow = 20; auto u = std::make_unique<U> (prefs, 7, from, keep); u->look(); check (until (*u, { U::getting }), "getting it"); Thread::sleep (300); const auto t = Time::getMillisecondCounterHiRes(); u.reset(); check (Time::getMillisecondCounterHiRes() - t < 1500, "closing in the middle of a download doesn't wait: " + String (Time::getMillisecondCounterHiRes() - t)); web.slow = 0; check (! keep.getChildFile ("8/complete.txt").exists(), "and nothing half is kept"); }
+    web.offer (8, Web::zip (good)); app.replaceWithText ("old app"); { U u (prefs, 7, from, keep); u.isApp = true; u.look(); check (until (u, { U::ready }), "a newer one is fetched"); check (u.offered() == "1.8" && u.version() == "1.7" && u.notes().size() == 2, "with its number and what is new"); check (text (app) == "old app", "nothing changes before you press"); const int n = web.asked; u.look(); Thread::sleep (300); check (until (u, { U::ready }) && web.asked == n + 1, "looking again doesn't get it twice"); }
+    { U u (prefs, 7, from, keep); u.isApp = true; const int n = web.asked; u.look(); check (until (u, { U::ready }) && web.asked == n + 1, "and it is still there the next time"); if (! U::plugin().exists()) { u.install(); check (until (u, { U::restart }) && text (app) == "new app", "the app is replaced: " + u.problem()); check (home.getNumberOfChildFiles (File::findFiles) == 1, "and leaves nothing behind"); U p (prefs, 7, from, keep); p.look(); check (until (p, { U::ready, U::restart }), "the plugin knows too"); } }
+    { U u (prefs, 8, from, keep); u.look(); check (until (u, { U::newest }) && ! keep.getChildFile ("8").exists(), "afterwards the download is cleaned away"); }
+    web.offer (9, Web::zip (good)); { U u (prefs, 8, from, keep); u.look(); check (until (u, { U::ready }), "the next one"); web.offer (10, Web::zip (good)); u.look(); check (until (u, { U::ready }) , "and one after that"); for (int i = 0; i < 400 && u.offered() != "1.10"; ++i) Thread::sleep (5); check (until (u, { U::ready }) && u.offered() == "1.10" && ! keep.getChildFile ("9").exists(), "only the newest is kept"); }
+    { const File a = home.getChildFile ("a.txt"), b = home.getChildFile ("sub/b.txt"); a.replaceWithText ("A"); check (U::swap (a, b) && text (b) == "A", "a file into a new folder"); a.replaceWithText ("AA"); check (U::swap (a, b) && text (b) == "AA", "and over the old one"); check (! U::swap (home.getChildFile ("none"), b) && text (b) == "AA", "a missing file changes nothing"); }
+}
+
 int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI gui; const File tmp = File::getSpecialLocation (File::tempDirectory).getNonexistentChildFile ("obsidian samples test", {}); tmp.createDirectory(); StringArray args (argv + 1, argc - 1); const bool all = ! args.contains ("folder"); if (args[0] == "make") { const File f = File::getCurrentWorkingDirectory().getChildFile (args[1]); say ("made " + String (made::library (f)) + " sounds in " + f.getFullPathName()); return 0; }
-    if (all) { testReading (tmp); testPlayer (tmp); testPrefs(); }
+    if (all) { testReading (tmp); testPlayer (tmp); testPrefs(); testUpdates (tmp); }
     // a small pack made here, with a wrong tempo in one name
     const File made = tmp.getChildFile ("Samples"); for (auto n : { "Test Kit/Kicks/TK_Kick_01.wav", "Test Kit/Snares/TK_Snare_Hard.wav", "Test Kit/808s/TK_808_Deep_C.wav" }) writeWav (made, n, 24, false, 2, 44100, 0.6, 80); writeWav (made, "Test Kit/Melody Loops/TK_Night_140BPM_Amin.wav", 16, false, 2, 44100, 240.0 / 140 * 4, 220); writeWav (made, "Test Kit/Melody Loops/TK_Wrong_90BPM_C#min.wav", 16, false, 2, 44100, 240.0 / 89 * 8, 220); writeMidi (made, "Test Kit/MIDI/TK_Chords_120BPM_Dmin.mid", 120, 16); made.getChildFile ("Test Kit/Broken/TK_Broken.wav").create(); made.getChildFile ("Test Kit/readme.txt").replaceWithText ("hello");
     if (all)

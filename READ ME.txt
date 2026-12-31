@@ -5,10 +5,17 @@ THE APP
   Windows may say "Windows protected your PC" because the app isn't signed:
   press "More info", then "Run anyway".
 
-THE PLUGIN (Cubase and others)
-  1. Close Cubase.
+THE PLUGIN
+  1. Close your music program.
   2. Right-click install.bat and choose "Run as administrator".
-  3. Start Cubase and add an instrument track with "Obsidian Samples".
+  3. Start it again and add an instrument track with "Obsidian Samples".
+
+UPDATES
+  You only do the steps above once. When a new version is ready, a button shows
+  up at the bottom left: press it, then "Update now". Windows asks for a Yes
+  once, for the plugin. Afterwards the app starts again; with the plugin,
+  close your music program and open it again.
+  To look right away: the button with the sliders, then "Look for updates".
 
 YOUR SAMPLES
   A folder called "Samples" on your desktop is found by itself. For any other
@@ -21,6 +28,7 @@ GOOD TO KNOW
   Space            play and stop
   Right / Left     open and close the parts of a loop
   F                favourite
+  Mouse 4 / 5      back and forward (also Alt+Left and Alt+Right)
   Ctrl+F           search
   Ctrl or Shift + click picks several sounds, then drag them together.
 

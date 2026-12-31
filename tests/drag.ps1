@@ -49,5 +49,10 @@ OpenFolder 2; [M]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1
 Pull 400 314 (870 - $o.X) (560 - $o.Y); Start-Sleep 2
 $c = @(Get-ChildItem $into); if ($c.Count -eq 1) { Say "And again: $($c[0].Name)" } else { Say "FAILED: $($c.Count) files in the folder after the second drag"; $bad++ }
 Front
+# buttons 4 and 5 on the side of the mouse: Drums, then Bass, back, forward
+function Lit($y) { $i = New-Object System.Drawing.Bitmap 1, 1; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(($o.X + 170), ($o.Y + $y), 0, 0, $i.Size); $i.GetPixel(0, 0).R -gt 150 }
+Go 100 143; Btn 2; Btn 4; Start-Sleep 1; Go 100 183; Btn 2; Btn 4; Go 400 314; Start-Sleep 1; $was = Lit 183
+Btn 0x80 1; Btn 0x100 1; Start-Sleep 1; $back = (Lit 143) -and -not (Lit 183); Shot 'real-back'; Btn 0x80 2; Btn 0x100 2; Start-Sleep 1; $forth = (Lit 183) -and -not (Lit 143); Shot 'real-forward'
+if ($was -and $back -and $forth) { Say 'The side buttons go back and forward' } else { Say "FAILED: side buttons: $was $back $forth"; $bad++ }
 $app.Refresh(); if ($app.HasExited) { Say "FAILED: the app stopped with code $($app.ExitCode)"; $bad++ } else { Say "The app uses $([math]::Round($app.WorkingSet64 / 1MB)) MB of memory"; $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(8000)) { Say 'FAILED: the app did not close'; $app.Kill(); $bad++ } else { "and closes, code $($app.ExitCode)" } }
 exit $bad

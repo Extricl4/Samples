@@ -25,7 +25,7 @@ jobs:
           set -o pipefail
           {
             echo "== Configure =="
-            cmake -S . -B build -A x64 -DOBS_TESTS=ON
+            cmake -S . -B build -A x64 -DOBS_TESTS=ON -DOBS_BUILD=${{ github.run_number }}
             echo "== Build =="
             cmake --build build --config Release --target ObsidianSamples_VST3 ObsidianSamples_Standalone obs_tests obs_screens --parallel
           } 2>&1 | tee build-log.txt
@@ -65,6 +65,13 @@ jobs:
           powershell -STA -ExecutionPolicy Bypass -File tests/drag.ps1 -exe "build/ObsidianSamples_artefacts/Release/Standalone/Obsidian Samples.exe" -root "made/Samples" 2>&1 | Tee-Object mouse-log.txt
           exit $LASTEXITCODE
 
+      - name: Update the real app and plugin
+        shell: pwsh
+        run: |
+          $r = "build/ObsidianSamples_artefacts/Release"
+          powershell -STA -ExecutionPolicy Bypass -File tests/update.ps1 -exe "$r/Standalone/Obsidian Samples.exe" -vst "$r/VST3/Obsidian Samples.vst3" 2>&1 | Tee-Object update-log.txt
+          exit $LASTEXITCODE
+
       - name: Pack it
         if: always()
         shell: pwsh
@@ -89,6 +96,8 @@ jobs:
             *-log.txt
             pictures
 
+      # Only a build that passed everything goes to windows-build, because that is what the app offers as an
+      # update. One that didn't pass goes to windows-failed, to see what was wrong.
       - name: Put it in the windows-build branch
         if: always()
         shell: bash
@@ -96,13 +105,15 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir pub
-          for f in ObsidianSamples-Windows.zip build-log.txt test-log.txt pluginval-log.txt mouse-log.txt pictures pictures-plugin; do [ -e "$f" ] && cp -r "$f" pub/; done
+          for f in ObsidianSamples-Windows.zip build-log.txt test-log.txt pluginval-log.txt mouse-log.txt update-log.txt pictures pictures-plugin; do [ -e "$f" ] && cp -r "$f" pub/; done
           echo "commit ${{ github.sha }} status ${{ job.status }}" > pub/BUILD_INFO.txt
+          B=windows-failed
+          if [ "${{ job.status }}" = success ]; then B=windows-build; python tests/offer.py ObsidianSamples-Windows.zip ${{ github.run_number }} whats-new.txt pub; fi
           cd pub
           git init -q
-          git checkout -q -b windows-build
+          git checkout -q -b $B
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -qm "Windows build of ${{ github.sha }}"
-          git push -f "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" windows-build
+          git push -f "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" $B

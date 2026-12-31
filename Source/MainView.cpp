@@ -28,7 +28,7 @@ public:
         return any;
     }
     void mouseMove (const MouseEvent& e) override { point (e.position); } void mouseEnter (const MouseEvent& e) override { point (e.position); } void mouseExit (const MouseEvent&) override { hover (0, {}); }
-    void mouseDown (const MouseEvent& e) override { ui.grabKeyboardFocus(); point (e.position); down = hotId; pulled = false; quietId = hotId; hideTip(); if (down != 0) repaint(); }
+    void mouseDown (const MouseEvent& e) override { if (e.mods.isBackButtonDown() || e.mods.isForwardButtonDown()) { down = 0; return; } ui.grabKeyboardFocus(); point (e.position); down = hotId; pulled = false; quietId = hotId; hideTip(); if (down != 0) repaint(); }
     void mouseDrag (const MouseEvent& e) override { if (! pulled && down != 0 && e.getDistanceFromDragStart() > 6) { pulled = true; for (auto& z : zones()) if (z.id == down && z.drag) { auto f = z.drag; down = 0; f(); return; } } }
     void mouseUp (const MouseEvent& e) override { const int id = down; down = 0; repaint(); if (id == 0 || pulled) return; for (auto& z : zones()) if (z.id == id && z.r.contains (e.position)) { if (z.click) { auto f = z.click; f (e); } return; } }
     virtual std::vector<Zone> zones() = 0;
@@ -61,9 +61,13 @@ void MainView::Panel::hover (int id, const String& t)
     if (id != hotId) { hotId = id; quietId = 0; repaint(); } if (id == quietId && id != 0) return; Rectangle<int> r; if (t.isNotEmpty()) for (auto& z : zones()) if (z.id == id) r = ui.getLocalArea (this, z.r.toNearestInt()); ui.tip->show (id == 0 ? String() : t, r);
 }
 
+// buttons 4 and 5 on the side of the mouse: back and forward, never a click
+static bool sideButton (const MouseEvent& e) { return e.mods.isBackButtonDown() || e.mods.isForwardButtonDown(); }
+
 // text boxes
 struct Box : TextEditor
 {
+    void mouseDown (const MouseEvent& e) override { if (! e.mods.isBackButtonDown() && ! e.mods.isForwardButtonDown()) TextEditor::mouseDown (e); }
     std::function<bool (const KeyPress&)> keys; std::function<void()> gone;
     Box (float px, int weight, Colour hint = dim) { setMultiLine (false); setFont (font (px, weight)); setIndents (0, 0); setBorder ({}); setPopupMenuEnabled (false); setSelectAllWhenFocused (false); hintColour = hint; setJustification (Justification::centredLeft); setEscapeAndReturnKeysConsumed (false); }
     bool keyPressed (const KeyPress& k) override { return (keys && keys (k)) || TextEditor::keyPressed (k); }
@@ -76,18 +80,23 @@ class MainView::Side : public Panel
 {
 public:
     explicit Side (MainView& v) : Panel (v), name (15, 500) { addChildComponent (name); name.setIndents (14, 0); name.onReturnKey = [this] { finish(); }; name.onEscapeKey = [this] { finish(); }; name.gone = [this] { finish(); }; }
-    enum { nav = 100, folderRow = 1000, folderPen = 2000, folderBin = 3000, add = 50 };
+    enum { nav = 100, folderRow = 1000, folderPen = 2000, folderBin = 3000, add = 50, updateB = 60 };
+    // only there when a new version waits
+    bool news() const { return ui.setup.shared.updater.waiting(); }
+    Rectangle<float> updateRow() const { const float h = rowH(); return { left(), (float) getHeight() - h - 12, (float) getWidth() - 2 * left(), h }; }
     int groupOf (int id) const override { return id >= folderRow ? -1 - (id % 1000) : 0; }
+    // in a low window the rows move closer together, so that there is always room for a folder and the update
+    float rowH() const { const float k = (float) kinds().size() + 1 + (news() ? 1.0f : 0.0f), room = (float) getHeight() - logoH() - 28 - 5 * (float) kinds().size() - (news() ? 20.0f : 0.0f); return jlimit (26.0f, ui.rowHeight(), room / (k + 1)); }
     float left() const { return ui.mid() ? 9.0f : 12.0f; }
-    Rectangle<float> navRow (int i) const { const float h = ui.rowHeight(); return { left(), logoH() + (float) i * (h + 5) + (i > 0 ? 16.0f : 0.0f), (float) getWidth() - 2 * left(), h }; }
+    Rectangle<float> navRow (int i) const { const float h = rowH(); return { left(), logoH() + (float) i * (h + 5) + (i > 0 ? 16.0f : 0.0f), (float) getWidth() - 2 * left(), h }; }
     float logoH() const { return ui.mid() ? 70.0f : 76.0f; }
     Rectangle<float> heading() const { const auto r = navRow ((int) kinds().size() - 1); return r.withY (r.getBottom() + (ui.mid() ? 8.0f : 12.0f)); }
-    Rectangle<float> folders() const { const auto r = heading(); return r.withY (r.getBottom() + 2).withBottom ((float) getHeight()); }
-    Rectangle<float> folderAt (int i) const { const auto a = folders(); return { a.getX(), a.getY() + (float) i * (ui.rowHeight() + 2) - scroll, a.getWidth(), ui.rowHeight() }; }
+    Rectangle<float> folders() const { const auto r = heading(); return r.withY (r.getBottom() + 2).withBottom (news() ? updateRow().getY() - 8 : (float) getHeight()); }
+    Rectangle<float> folderAt (int i) const { const auto a = folders(); return { a.getX(), a.getY() + (float) i * (rowH() + 2) - scroll, a.getWidth(), rowH() }; }
     std::vector<Zone> zones() override
     {
         std::vector<Zone> z; const auto& k = kinds(); for (int i = 0; i < (int) k.size(); ++i) { const String id = k[(size_t) i].id; z.push_back ({ nav + i, navRow (i), {}, [this, id] (auto&) { if (id == "Fav") ui.where.toBag (id); else ui.where.toKind (id); ui.changed(); }, {} }); }
-        const auto h = heading(); z.push_back ({ add, { h.getRight() - 39, h.getCentreY() - 17, 34, 34 }, "New folder", [this] (auto&) { ui.newFolder ({}); }, {} });
+        const auto h = heading(); z.push_back ({ add, { h.getRight() - 39, h.getCentreY() - 17, 34, 34 }, "New folder", [this] (auto&) { ui.newFolder ({}); }, {} }); if (news()) z.push_back ({ updateB, updateRow(), {}, [this] (auto&) { ui.openPop ("update"); }, {} });
         const auto area = folders(); for (int i = 0; i < (int) ui.prefs.folders.size(); ++i)
         {
             const auto r = folderAt (i); if (r.getBottom() < area.getY() + 4 || r.getY() > area.getBottom()) continue; const String id = ui.prefs.folders[(size_t) i].id; if (ui.editing == id) continue;
@@ -101,7 +110,7 @@ public:
     void edit() { for (int i = 0; i < (int) ui.prefs.folders.size(); ++i) if (ui.prefs.folders[(size_t) i].id == ui.editing) { const auto a = folders(); const auto r0 = folderAt (i); if (r0.getBottom() > a.getBottom()) scroll = jmax (0.0f, scroll + r0.getBottom() - a.getBottom() + 14); name.setBounds (folderAt (i).toNearestInt()); name.setText (ui.prefs.folders[(size_t) i].name, false); name.setVisible (true); name.grabKeyboardFocus(); name.selectAll(); repaint(); return; } }
     void finish() { if (ui.editing.isEmpty()) return; const String id = ui.editing; ui.editing = {}; name.setVisible (false); ui.renameFolder (id, name.getText()); }
     void resized() override { slide = target(); clampScroll(); }
-    void clampScroll() { const float full = (float) ui.prefs.folders.size() * (ui.rowHeight() + 2) + 14; scroll = jlimit (0.0f, jmax (0.0f, full - folders().getHeight()), scroll); }
+    void clampScroll() { const float full = (float) ui.prefs.folders.size() * (rowH() + 2) + 14; scroll = jlimit (0.0f, jmax (0.0f, full - folders().getHeight()), scroll); }
     void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override { if (e.position.y > heading().getBottom() && ui.editing.isEmpty()) { scroll -= w.deltaY * 220; clampScroll(); repaint(); point (e.position); } }
     int index() const { const auto& k = kinds(); for (int i = 0; i < (int) k.size(); ++i) if (ui.where.kind == k[(size_t) i].id) return i; return -1; }
     float target() const { return navRow (jmax (0, index())).getY(); }
@@ -124,7 +133,7 @@ public:
             const String n = (ui.where.q.isNotEmpty() || ui.where.pack.isNotEmpty()) && ! fav && ui.where.count (id) > 0 ? number (ui.where.count (id)) : String(); look::words (g, k[(size_t) i].name, { r.getX() + 52, r.getY(), r.getWidth() - 62, r.getHeight() }, font (15, 600), c); if (n.isNotEmpty()) look::words (g, n, r.withTrimmedRight (14), font (13, 500), c.withMultipliedAlpha (0.7f), Justification::centredRight);
         }
         const auto h = heading(); { const bool lit = ui.hot == "new" || ui.flash == "new"; if (lit) pill (g, h, cream, 14); else if (fade > 0.01f) pill (g, h, Colour (0xff33373b).withMultipliedAlpha (fade), 14); const Colour c = lit ? ink : mix (dim, white, fade); look::words (g, ui.dragging ? "New folder" : "My folders", h.withTrimmedLeft (14), font (ui.dragging ? 15.0f : 14.0f, 600), c); button (g, add, { h.getRight() - 39, h.getCentreY() - 17, 34, 34 }, plus, 17, c); }
-        const auto area = folders(); g.saveState(); g.reduceClipRegion (area.toNearestInt()); const float rh = ui.rowHeight();
+        const auto area = folders(); g.saveState(); g.reduceClipRegion (area.toNearestInt()); const float rh = rowH();
         for (int i = 0; i < (int) ui.prefs.folders.size(); ++i)
         {
             const auto& f = ui.prefs.folders[(size_t) i]; const auto r = folderAt (i); if (r.getBottom() < area.getY() || r.getY() > area.getBottom()) continue; if (ui.editing == f.id) { pill (g, r, Colour (0xff111214), 14); continue; }
@@ -132,7 +141,8 @@ public:
             const Colour c = dark ? ink : mix (soft, white, jmax (over, fade)); draw (g, folder, { r.getX() + 16, r.getCentreY() - 10.5f, 21, 21 }, 21, c); const bool tools = over > 0.05f && ! ui.dragging; look::words (g, f.name, { r.getX() + 52, r.getY(), r.getWidth() - 58 - (tools ? 70.0f : 0.0f), rh }, font (15, 600), c);
             if (tools) { const Colour grey (0x47808080); pill (g, pen (r), grey.withMultipliedAlpha (glow (folderPen + i))); pill (g, bin (r), grey.withMultipliedAlpha (glow (folderBin + i))); draw (g, pencil, pen (r), 15, c.withMultipliedAlpha (over)); draw (g, look::close, bin (r), 13, c.withMultipliedAlpha (over)); }
         }
-        g.restoreState(); g.setGradientFill (ColourGradient (sidebar.withAlpha (0.0f), 0, (float) getHeight() - 16, sidebar, 0, (float) getHeight(), false)); g.fillRect (0.0f, (float) getHeight() - 16, (float) getWidth(), 16.0f);
+        g.restoreState(); const float end = area.getBottom(); g.setGradientFill (ColourGradient (sidebar.withAlpha (0.0f), 0, end - 16, sidebar, 0, end, false)); g.fillRect (0.0f, end - 16, (float) getWidth(), 16.0f);
+        if (news()) { const auto r = updateRow(); const auto s = ui.setup.shared.updater.state(); pill (g, r, mix (Colour (0xff33373b), Colour (0xff43474d), glow (updateB)), 14); draw (g, look::refresh, { r.getX() + 16, r.getCentreY() - 10, 20, 20 }, 20, cream); look::words (g, s == Updater::installing ? String (t8 ("Updating…")) : s == Updater::restart || s == Updater::done ? "Restart to finish" : "Update ready", r.withTrimmedLeft (52), font (15, 600), cream); }
     }
     Box name; float slide = 0, shown = 0, fade = 0, scroll = 0;
 };
@@ -253,7 +263,7 @@ public:
     Rectangle<float> thumb() const { const float h = (float) getHeight() - 8, c = contentH(); if (maxScroll() <= 0) return {}; const float t = jmax (40.0f, h * (float) getHeight() / c); return { (float) getWidth() - 9, 4 + (h - t) * pos / maxScroll(), 6, t }; }
     void mouseDown (const MouseEvent& e) override
     {
-        ui.grabKeyboardFocus(); if (const auto t = thumb(); ! t.isEmpty() && e.position.x > (float) getWidth() - 13) { holding = true; holdAt = t.contains (e.position.withX (t.getCentreX())) ? e.position.y - t.getY() : t.getHeight() * 0.5f; mouseDrag (e); return; } Panel::mouseDown (e);
+        if (sideButton (e)) { down = 0; return; } ui.grabKeyboardFocus(); if (const auto t = thumb(); ! t.isEmpty() && e.position.x > (float) getWidth() - 13) { holding = true; holdAt = t.contains (e.position.withX (t.getCentreX())) ? e.position.y - t.getY() : t.getHeight() * 0.5f; mouseDrag (e); return; } Panel::mouseDown (e);
     }
     void mouseDrag (const MouseEvent& e) override { if (! holding) { Panel::mouseDrag (e); return; } const float h = (float) getHeight() - 8 - thumb().getHeight(); target = jlimit (0.0f, maxScroll(), (e.position.y - holdAt - 4) / jmax (1.0f, h) * maxScroll()); pos = target; repaint(); }
     void mouseUp (const MouseEvent& e) override { if (holding) { holding = false; repaint(); point (e.position); } else Panel::mouseUp (e); }
@@ -347,7 +357,7 @@ public:
         if (auto* s = ui.selected.get()) { const String id = s->id; auto take = [this, id] { ui.grab (StringArray (id), this); }; if (! packR.isEmpty()) z.push_back ({ packB, packR, "Show this pack", [this] (auto&) { if (ui.selected != nullptr) { ui.where.toSound (ui.where.all->find (ui.selected->id)); ui.hop = true; ui.changed(); } }, {} }); z.push_back ({ starB, starR, "Favourite (F)", [this, id] (auto&) { ui.star (id); }, {} }); z.push_back ({ waveB, waveR, {}, [this] (const MouseEvent& e) { ui.play (jlimit (0.0, 0.99, (double) ((e.position.x - waveR.getX() - 4) / (waveR.getWidth() - 8)))); }, take }); if (! kitR.isEmpty()) z.push_back ({ kitB, kitR, "Show every sound in this drum kit", [this] (auto&) { const int k = kitOf(); if (k >= 0) { ui.hop = true; ui.where.kit = ui.where.all->groups[(size_t) k].id; ui.where.open = ui.where.q = {}; ui.changed(); } }, {} }); }
         return z;
     }
-    void mouseDown (const MouseEvent& e) override { ui.grabKeyboardFocus(); Panel::mouseDown (e); if (down == volB) { sliding = true; slide (e.position.x); } }
+    void mouseDown (const MouseEvent& e) override { Panel::mouseDown (e); if (down == volB) { sliding = true; slide (e.position.x); } }
     void mouseDrag (const MouseEvent& e) override { if (sliding) slide (e.position.x); else { mouseX = e.position.x; Panel::mouseDrag (e); } }
     void mouseUp (const MouseEvent& e) override { if (sliding) { sliding = false; down = 0; repaint(); } else Panel::mouseUp (e); }
     void mouseMove (const MouseEvent& e) override { mouseX = e.position.x; Panel::mouseMove (e); if (hotId == waveB) repaint (waveR.toNearestInt()); }
@@ -384,7 +394,7 @@ public:
     {
         addChildComponent (num); num.setJustification (Justification::centred); num.setInputRestrictions (6, "0123456789."); num.onTextChange = [this] { const double b = num.getText().getDoubleValue(); if (b >= 40 && b <= 300) { ui.prefs.tempo = b; ui.prefs.changed(); if (ui.prefs.matchTempo) ui.again(); } }; num.onReturnKey = num.onEscapeKey = [this] { ui.grabKeyboardFocus(); };
     }
-    enum { veil = 1, allPacks, addB, lookB, badB, keyB, waveSw, unfilterB, autoSw, nextSw, loopSw, syncSw, lower, zero, higher, instB, deviceB, formB = 40, orderB = 50, rootB = 60, packBase = 1000, packStar = 2000 };
+    enum { veil = 1, allPacks, addB, lookB, badB, keyB, waveSw, unfilterB, autoSw, nextSw, loopSw, syncSw, lower, zero, higher, instB, deviceB, lookForB, updateNow, formB = 40, orderB = 50, rootB = 60, packBase = 1000, packStar = 2000 };
     int groupOf (int id) const override { return id >= packBase ? -1 - id % 1000 : 0; }
     // packs you starred come first
     void sortPacks() { packs.clear(); auto& c = *ui.where.all; std::vector<std::tuple<int, String, String>> p; for (int i = 0; i < c.packs.size(); ++i) p.push_back ({ ui.prefs.isFav ("p|" + c.packs[i]) ? 0 : 1, c.packNames[i], c.packs[i] }); std::sort (p.begin(), p.end(), [] (auto& a, auto& b) { return std::get<0> (a) != std::get<0> (b) ? std::get<0> (a) < std::get<0> (b) : std::get<1> (a).compareNatural (std::get<1> (b)) < 0; }); for (auto& x : p) packs.push_back ({ std::get<2> (x), std::get<1> (x) }); }
@@ -398,12 +408,25 @@ public:
             const float w = jmin (720.0f, W - 32); card = { W - 24 - w, 72, w, 0 }; const int lines = ((int) packs.size() + 1 + 2) / 3; gridH = (float) lines * 54 - 6; const float below = 14 + (float) ui.prefs.roots.size() * 36 + 34, room = H - 96 - 20 - 48 - 12 - below - 16; view = { card.getX() + 12, card.getY() + 20 + 48 + 12, w - 24, jmin (gridH, jmax (102.0f, room)) }; card.setHeight (view.getBottom() - card.getY() + below + 16); scroll = jlimit (0.0f, jmax (0.0f, gridH - view.getHeight()), scroll);
         }
         else if (n == "filter") { const float w = jmin (460.0f, W - 32); card = { W - 24 - w, 72, w, 0 }; float y = card.getY() + 20; auto put = [&] (float h, float gap) { rows.push_back ({ card.getX() + 20, y, w - 40, h }); y += h + gap; }; put (23, 18); put (40, 18); put (23, 18); put (40, 18); put (44, 18); put (44, 18); if (ui.where.filtered()) put (48, 18); card.setHeight (y - 18 + 20 - card.getY()); }
-        else { const float w = jmin (380.0f, W - 32); const int k = ui.setup.plugin ? 6 : 7; const float h = (float) k * 50 - 6 + 40; card = { W - 24 - w, H - 126 - h, w, h }; for (int i = 0; i < k; ++i) rows.push_back ({ card.getX() + 20, card.getY() + 20 + (float) i * 50, w - 40, 44 }); if (! ui.setup.plugin) { const auto r = rows[3]; numR = { r.getRight() - 62 - 68, r.getCentreY() - 20, 68, 40 }; num.setBounds (numR.toNearestInt()); num.setVisible (true); } }
+        else if (n == "update")
+        {
+            const float w = jmin (440.0f, W - 32); body = {}; body.setWordWrap (AttributedString::byWord); body.setLineSpacing (4); const auto s = updates().state(); if (s == Updater::ready) { int i = 0; for (auto& t : updates().notes()) if (i++ < 6) body.append ((i > 1 ? "\n" : "") + t, font (15, 500), text); if (i == 0) body.append ("Small fixes.", font (15, 500), text); } else body.append (message(), font (15, 500), text);
+            textBox.createLayout (body, w - 48); const float th = std::ceil (textBox.getHeight()), foot = footnote().isEmpty() ? 0.0f : 30.0f, bh = buttonText().isEmpty() ? 0.0f : 20.0f + 48, h = 24 + 26 + 12 + th + bh + foot + 24; card = { 24, jmax (12.0f, H - h - ui.rowHeight() - 24), w, h }; rows.push_back ({ card.getX() + 24, card.getY() + 24, w - 48, 26 }); rows.push_back ({ card.getX() + 24, card.getY() + 62, w - 48, th }); if (bh > 0) rows.push_back ({ card.getX() + 24, card.getY() + 62 + th + 20, w - 48, 48 });
+        }
+        else { const float w = jmin (380.0f, W - 32); const int k = ui.setup.plugin ? 7 : 8; const float each = jmin (50.0f, (H - 126 - 12 - 34) / (float) k), h = (float) k * each - 6 + 40; card = { W - 24 - w, H - 126 - h, w, h }; for (int i = 0; i < k; ++i) rows.push_back ({ card.getX() + 20, card.getY() + 20 + (float) i * each, w - 40, each - 6 }); if (! ui.setup.plugin) { const auto r = rows[3]; numR = { r.getRight() - 62 - 68, r.getCentreY() - 20, 68, 40 }; num.setBounds (numR.toNearestInt()); num.setVisible (true); } }
         const int sw = (int) card.getWidth(), sh = (int) card.getHeight(); if (shade.isNull() || shadeW != sw || shadeH != sh) { shade = shadow (sw, sh); shadeW = sw; shadeH = sh; }
     }
+    Updater& updates() const { return ui.setup.shared.updater; }
+    // the words on the update card
+    String heading() const { switch (updates().state()) { case Updater::installing: return t8 ("Updating…"); case Updater::restart: case Updater::done: return "Almost there"; case Updater::refused: case Updater::failed: return t8 ("The update didn’t happen"); default: return "Version " + updates().offered() + " is ready"; } }
+    String message() const { switch (updates().state()) { case Updater::installing: return "If Windows asks for permission, press Yes. That is for the plugin."; case Updater::restart: case Updater::done: return ui.setup.plugin ? "The new version is in place. Close your music program and open it again to use it." : "The new version is in place. It is used the next time the app starts."; case Updater::refused: return "Nothing was changed. Windows needs your Yes to update the plugin."; case Updater::failed: return updates().problem() + " The version you have still works."; default: return {}; } }
+    String buttonText() const { switch (updates().state()) { case Updater::ready: return "Update now"; case Updater::refused: case Updater::failed: return "Try again"; case Updater::restart: case Updater::done: return ui.setup.restart ? "Restart the app" : String(); default: return {}; } }
+    String footnote() const { return updates().state() == Updater::ready && Updater::plugin().exists() ? "Updates the app and the plugin. Windows asks you to say Yes once." : String(); }
+    // what the line in the options says
+    String lookText() const { auto& u = updates(); if (Updater::thisBuild() == 0 && ! u.waiting()) return "Test version"; switch (u.state()) { case Updater::checking: return t8 ("Looking…"); case Updater::getting: return "Getting it: " + String (u.progress()) + "%"; case Updater::newest: return "You have the newest"; case Updater::offline: return "Couldn't look. Try again"; case Updater::ready: return "Update to " + u.offered(); case Updater::idle: return "Look for updates"; default: return "Show the update"; } }
     static Rectangle<float> sw (Rectangle<float> r) { return { r.getRight() - 50, r.getCentreY() - 15, 50, 30 }; }
     Rectangle<float> cell (int i) const { const float w = (view.getWidth() - 16 - 12) / 3; return { view.getX() + 8 + (float) (i % 3) * (w + 6), view.getY() + (float) (i / 3) * 54 - scroll, w, 48 }; }
-    Rectangle<float> select (Rectangle<float> r, const String& t) const { const float w = jmin (r.getWidth() - 110, std::ceil (width (font (15, 600), t)) + 54); return { r.getRight() - w, r.getCentreY() - 20, w, 40 }; }
+    Rectangle<float> select (Rectangle<float> r, const String& t, bool arrow = true) const { const float w = jmin (r.getWidth() - 110, std::ceil (width (font (15, 600), t)) + (arrow ? 54.0f : 34.0f)); return { r.getRight() - w, r.getCentreY() - 20, w, 40 }; }
     std::vector<std::pair<String, String>> forms() const { return { { "all", "Everything" }, { "one", "One-shots" }, { "loop", "Loops" }, { "stem", "Stems" } }; } std::vector<std::pair<String, String>> orders() const { return { { "name", "Name" }, { "bpm", "Slow to fast" }, { "key", "Key" } }; }
     std::vector<Rectangle<float>> chips (Rectangle<float> r, const std::vector<std::pair<String, String>>& t) const { std::vector<Rectangle<float>> o; float x = r.getX(); for (auto& p : t) { const float w = std::ceil (width (font (15, 600), p.second)) + 32; o.push_back ({ x, r.getY(), w, 40 }); x += w + 6; } return o; }
     static String instrument (const String& id) { return id == "lute" ? "Lute" : id == "choir" ? "Choir" : id == "saw" ? "Synth" : "Piano"; }
@@ -427,26 +450,28 @@ public:
             z.push_back ({ keyB, select (rows[4], ui.where.key.isEmpty() ? String ("Any key") : ui.where.key), {}, [this] (auto&) { PopupMenu m; const StringArray k { "Any key", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }; for (int i = 0; i < k.size(); ++i) m.addItem (i + 1, k[i], true, i == 0 ? ui.where.key.isEmpty() : ui.where.key == k[i]); ui.showMenu (m, select (rows[4], "Any key").toNearestInt(), [this, k] (int r) { if (r > 0) { ui.where.key = r == 1 ? String() : k[r - 1]; ui.changed(); layout(); } }); }, {} });
             z.push_back ({ waveSw, sw (rows[5]), {}, flip (p.showWaves), {} }); if (rows.size() > 6) z.push_back ({ unfilterB, rows[6], {}, [this] (auto&) { ui.where.unfilter(); ui.openPop ({}); ui.changed(); }, {} });
         }
+        else if (n == "update") { if (rows.size() > 2) z.push_back ({ updateNow, rows[2], {}, [this] (auto&) { const auto s = updates().state(); if (s == Updater::restart || s == Updater::done) { if (ui.setup.restart) ui.setup.restart(); } else updates().install(); layout(); repaint(); }, {} }); }
         else if (! rows.empty())
         {
+            { const auto r = select (rows.back(), lookText(), false); z.push_back ({ lookForB, r, {}, [this] (auto&) { if (updates().waiting()) ui.openPop ("update"); else updates().look(); repaint(); }, {} }); }
             z.push_back ({ autoSw, sw (rows[0]), {}, flip (p.autoPlay), {} }); z.push_back ({ nextSw, sw (rows[1]), {}, [this] (auto&) { auto& q = ui.prefs; q.keepGoing = ! q.keepGoing; if (q.keepGoing) q.repeat = false; q.changed(); if (q.keepGoing) { if (ui.spotIn() < 0) ui.move (1, true); else ui.play (ui.player.playing() ? ui.player.position() : 0); } repaint(); }, {} }); z.push_back ({ loopSw, sw (rows[2]), {}, [this] (auto&) { auto& q = ui.prefs; q.repeat = ! q.repeat; if (q.repeat) q.keepGoing = false; q.changed(); ui.again(); repaint(); }, {} }); z.push_back ({ syncSw, sw (rows[3]), {}, flip (p.matchTempo, true), {} });
             const auto r = rows[4]; auto shift = [this] (int by) { return [this, by] (const MouseEvent&) { ui.prefs.pitch = by == 0 ? 0 : jlimit (-12, 12, ui.prefs.pitch + by); ui.prefs.changed(); ui.again(); repaint(); }; }; z.push_back ({ lower, { r.getRight() - 128, r.getCentreY() - 20, 40, 40 }, "Lower", shift (-1), {} }); z.push_back ({ zero, { r.getRight() - 84, r.getCentreY() - 20, 40, 40 }, "Back to 0", shift (0), {} }); z.push_back ({ higher, { r.getRight() - 40, r.getCentreY() - 20, 40, 40 }, "Higher", shift (1), {} });
             z.push_back ({ instB, select (rows[5], instrument (p.instrument)), {}, [this] (auto&) { PopupMenu m; const StringArray id { "piano", "lute", "choir", "saw" }; for (int i = 0; i < 4; ++i) m.addItem (i + 1, instrument (id[i]), true, ui.prefs.instrument == id[i]); ui.showMenu (m, select (rows[5], instrument (ui.prefs.instrument)).toNearestInt(), [this, id] (int k) { if (k > 0) { ui.prefs.instrument = id[k - 1]; ui.prefs.changed(); ui.again(); repaint(); } }); }, {} });
-            if (rows.size() > 6) z.push_back ({ deviceB, select (rows[6], device()), {}, [this] (auto&) { PopupMenu m; if (ui.setup.deviceMenu) ui.setup.deviceMenu (m); ui.showMenu (m, select (rows[6], device()).toNearestInt(), [this] (int) { repaint(); }); }, {} });
+            if (rows.size() > 7) z.push_back ({ deviceB, select (rows[6], device()), {}, [this] (auto&) { PopupMenu m; if (ui.setup.deviceMenu) ui.setup.deviceMenu (m); ui.showMenu (m, select (rows[6], device()).toNearestInt(), [this] (int) { repaint(); }); }, {} });
         }
         return z;
     }
     static Rectangle<float> starAt (Rectangle<float> r) { return { r.getRight() - 34, r.getCentreY() - 15, 30, 30 }; }
     Rectangle<float> rootRow (int i) const { return { view.getX() + 8, view.getBottom() + 14 + (float) i * 36, view.getWidth() - 16, 36 }; } Rectangle<float> rootX (int i) const { const auto r = rootRow (i); return { r.getRight() - 34, r.getCentreY() - 15, 30, 30 }; }
     Rectangle<float> statusR() const { const auto r = rootRow (ui.prefs.roots.size()); return { r.getX(), r.getY(), r.getWidth() - 44, 34 }; } Rectangle<float> againR() const { const auto r = rootRow (ui.prefs.roots.size()); return { r.getRight() - 34, r.getY() + 2, 30, 30 }; }
-    void mouseDown (const MouseEvent& e) override { if (num.isVisible() && ! numR.contains (e.position)) ui.grabKeyboardFocus(); Panel::mouseDown (e); }
+    void mouseDown (const MouseEvent& e) override { if (! sideButton (e) && num.isVisible() && ! numR.contains (e.position)) ui.grabKeyboardFocus(); Panel::mouseDown (e); }
     void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override { if (ui.popName == "place") { scroll = jlimit (0.0f, jmax (0.0f, gridH - view.getHeight()), scroll - w.deltaY * 220); repaint(); point (e.position); } }
     void step (float dt) override { if (age < 1) { age = jmin (1.0f, age + dt / 0.2f); repaint(); } if (spin > 0 && ! ui.library.busy()) spin = jmax (0.0f, spin - dt * 1.4f); else if (ui.library.busy() && ui.popName == "place") spin = spin <= 0.05f ? 1.0f : spin - dt; if (spin > 0) repaint(); }
     void toggle (Graphics& g, Rectangle<float> r, bool on, int id) { auto i = slides.try_emplace (id, on ? 1.0f : 0.0f).first; float& v = i->second; const float want = on ? 1.0f : 0.0f; v += (want - v) * 0.35f; if (std::abs (v - want) > 0.01f) MessageManager::callAsync ([w = SafePointer<Pop> (this)] { if (w != nullptr) w->repaint(); }); else v = want; pill (g, r, mix (Colour (0xff484c52), cream, v)); pill (g, { r.getX() + 4 + 20 * v, r.getY() + 4, 22, 22 }, mix (Colour (0xffd5d7da), ink, v)); }
     void paint (Graphics& g) override
     {
         const float a = ease (age); g.fillAll (Colour (0xff0e0f10).withAlpha (0.5f * jmin (1.0f, age * 1.2f))); g.saveState(); if (age < 1) { g.beginTransparencyLayer (jmin (1.0f, a)); g.addTransform (AffineTransform::translation (0, -8 * (1 - a))); }
-        g.setOpacity (1); g.drawImage (shade, { card.getX() - 80, card.getY() - 56, card.getWidth() + 160, card.getHeight() + 160 }); pill (g, card, look::card, 28); const String& n = ui.popName; if (n == "place") paintPacks (g); else if (n == "filter" && rows.size() >= 6) paintFilter (g); else if (rows.size() >= 6) paintOptions (g);
+        g.setOpacity (1); g.drawImage (shade, { card.getX() - 80, card.getY() - 56, card.getWidth() + 160, card.getHeight() + 160 }); pill (g, card, look::card, 28); const String& n = ui.popName; if (n == "place") paintPacks (g); else if (n == "filter" && rows.size() >= 6) paintFilter (g); else if (n == "update" && rows.size() >= 2) paintUpdate (g); else if (rows.size() >= 6) paintOptions (g);
         if (age < 1) g.endTransparencyLayer(); g.restoreState();
     }
     void paintPacks (Graphics& g)
@@ -471,14 +496,19 @@ public:
         look::words (g, "Show", rows[0], font (17, 700), text); chipRow (g, rows[1], forms(), ui.where.form, formB); look::words (g, "Order", rows[2], font (17, 700), text); chipRow (g, rows[3], orders(), ui.where.order, orderB); line (g, rows[4], "Key"); choice (g, rows[4], ui.where.key.isEmpty() ? String ("Any key") : ui.where.key, keyB); line (g, rows[5], "Waveforms in the list"); toggle (g, sw (rows[5]), ui.prefs.showWaves, waveSw);
         if (rows.size() > 6) { pill (g, rows[6], mix (look::field, Colour (0xff43474d), glow (unfilterB))); look::words (g, "Show everything again", rows[6], font (15, 600), text, Justification::centred); }
     }
+    void paintUpdate (Graphics& g)
+    {
+        look::words (g, heading(), rows[0], font (19, 700, -0.01f), text); textBox.draw (g, rows[1]); if (rows.size() < 3) return; const String b = buttonText(); pill (g, rows[2], mix (cream, Colour (0xfffff8ea), glow (updateNow))); look::words (g, b, rows[2], font (15, 600), ink, Justification::centred); if (const String f = footnote(); f.isNotEmpty()) look::words (g, f, rows[2].withY (rows[2].getBottom() + 8).withHeight (22), font (13, 500), dim, Justification::centred);
+    }
     void paintOptions (Graphics& g)
     {
         auto& p = ui.prefs; line (g, rows[0], "Play when I click"); toggle (g, sw (rows[0]), p.autoPlay, autoSw); line (g, rows[1], "Keep going to the next sound"); toggle (g, sw (rows[1]), p.keepGoing, nextSw); line (g, rows[2], "Repeat"); toggle (g, sw (rows[2]), p.repeat, loopSw); line (g, rows[3], "Match my tempo"); toggle (g, sw (rows[3]), p.matchTempo, syncSw);
         if (num.isVisible()) pill (g, numR, look::field); else { const double t = ui.tempo(); look::words (g, tempoText (std::round (t * 100) / 100), rows[3].withTrimmedRight (62), font (15, 500), dim, Justification::centredRight); }
         line (g, rows[4], "Pitch"); const auto r = rows[4]; const Colour b (0xff3a3e43); auto sign = [&] (int id, float x, const String& s) { const Rectangle<float> q (x, r.getCentreY() - 20, 40, 40); pill (g, q, b.withMultipliedAlpha (glow (id))); look::words (g, s, q.translated (0, -1), font (22, 500), mix (icon, white, glow (id)), Justification::centred); }; sign (lower, r.getRight() - 128, t8 ("−")); sign (higher, r.getRight() - 40, "+"); look::words (g, (p.pitch > 0 ? "+" : p.pitch < 0 ? t8 ("−") : String()) + String (std::abs (p.pitch)), { r.getRight() - 84, r.getY(), 40, r.getHeight() }, font (15, 700), text, Justification::centred);
-        line (g, rows[5], "MIDI plays as"); choice (g, rows[5], instrument (p.instrument), instB); if (rows.size() > 6) { line (g, rows[6], "Audio device"); choice (g, rows[6], device(), deviceB); }
+        line (g, rows[5], "MIDI plays as"); choice (g, rows[5], instrument (p.instrument), instB); if (rows.size() > 7) { line (g, rows[6], "Audio device"); choice (g, rows[6], device(), deviceB); }
+        look::words (g, "Version " + updates().version(), rows.back(), font (15, 500), dim); { const auto s = select (rows.back(), lookText(), false); const bool go = updates().waiting(); pill (g, s, go ? cream : mix (look::field, Colour (0xff43474d), glow (lookForB))); look::words (g, lookText(), s, font (14, 600), go ? ink : text, Justification::centred); }
     }
-    Box num; Rectangle<float> card, view, numR; std::vector<Rectangle<float>> rows; std::vector<std::pair<String, String>> packs; float age = 1, scroll = 0, gridH = 0, spin = 0; Image shade; int shadeW = 0, shadeH = 0; std::unordered_map<int, float> slides;
+    AttributedString body; TextLayout textBox; Box num; Rectangle<float> card, view, numR; std::vector<Rectangle<float>> rows; std::vector<std::pair<String, String>> packs; float age = 1, scroll = 0, gridH = 0, spin = 0; Image shade; int shadeW = 0, shadeH = 0; std::unordered_map<int, float> slides;
 };
 
 // ================================================================ the window itself
@@ -486,12 +516,12 @@ MainView::MainView (Setup s) : setup (std::move (s)), prefs (setup.shared.prefs)
 {
     setLookAndFeel (&theme); setOpaque (true); setWantsKeyboardFocus (true); tip = std::make_unique<Tip>(); side = std::make_unique<Side> (*this); top = std::make_unique<Top> (*this); words = std::make_unique<Words> (*this, false); subs = std::make_unique<Words> (*this, true); list = std::make_unique<List> (*this); deck = std::make_unique<Deck> (*this); pop = std::make_unique<Pop> (*this);
     for (Component* c : std::initializer_list<Component*> { side.get(), words.get(), subs.get(), top.get(), list.get(), deck.get() }) addAndMakeVisible (c); addChildComponent (pop.get()); addChildComponent (tip.get());
-    library.addChangeListener (this); prefs.addChangeListener (this); player.setVolume ((float) prefs.volume / 100.0f); endings = player.finished();
+    addMouseListener (&sideButtons, true); setup.shared.updater.addChangeListener (this); setup.shared.updater.begin(); library.addChangeListener (this); prefs.addChangeListener (this); player.setVolume ((float) prefs.volume / 100.0f); endings = player.finished();
     // the very first time: a folder called Samples on the desktop is taken as yours
     if (prefs.first) { prefs.first = false; const File desk = File::getSpecialLocation (File::userDesktopDirectory).getChildFile ("Samples"); if (prefs.roots.isEmpty() && desk.isDirectory()) prefs.roots.add (desk.getFullPathName()); prefs.changed(); }
     library.setFolders (prefs.roots); takeSounds(); setSize (1240, 800);
 }
-MainView::~MainView() { library.removeChangeListener (this); prefs.removeChangeListener (this); player.stop(); setLookAndFeel (nullptr); }
+MainView::~MainView() { removeMouseListener (&sideButtons); setup.shared.updater.removeChangeListener (this); library.removeChangeListener (this); prefs.removeChangeListener (this); player.stop(); setLookAndFeel (nullptr); }
 
 void MainView::resized()
 {
@@ -511,11 +541,32 @@ Player::Settings MainView::settings() const { return { prefs.repeat, prefs.match
 // after anything changed about where you are
 void MainView::changed (bool jump)
 {
-    where.settle(); where.list(); const bool fresh = where.isNew(); spot = -1; subsWant = where.more().empty() ? 0.0f : 40.0f; spotIn(); if (fresh || jump || hop) { if (hop && spot >= 0) list->centre (spot); else if (fresh || jump) { list->toTop(); restart = true; } } hop = false; list->settle(); top->layout(); words->layout(); if (subsWant > 0) subs->layout(); subs->repaint(); side->repaint(); top->repaint(); words->repaint(); list->repaint(); deck->repaint(); if (pop->isVisible()) pop->repaint(); for (Panel* p : std::initializer_list<Panel*> { side.get(), top.get(), words.get(), subs.get(), list.get(), deck.get() }) p->look();
+    where.settle(); noteStep(); where.list(); const bool fresh = where.isNew(); spot = -1; subsWant = where.more().empty() ? 0.0f : 40.0f; spotIn(); if (fresh || jump || hop) { if (hop && spot >= 0) list->centre (spot); else if (fresh || jump) { list->toTop(); restart = true; } } hop = false; list->settle(); top->layout(); words->layout(); if (subsWant > 0) subs->layout(); subs->repaint(); side->repaint(); top->repaint(); words->repaint(); list->repaint(); deck->repaint(); if (pop->isVisible()) pop->repaint(); for (Panel* p : std::initializer_list<Panel*> { side.get(), top.get(), words.get(), subs.get(), list.get(), deck.get() }) p->look();
+}
+
+// ---- where you have been
+MainView::Step MainView::stepNow() const { return { where.pack, where.kind, where.word, where.sub, where.kit, where.q, where.open, 0 }; }
+void MainView::noteStep()
+{
+    if (travelling || where.all->sounds.empty()) return; const Step s = stepNow(); if (here < 0) { path = { s }; here = 0; return; } auto& was = path[(size_t) here]; if (s == was) { was.open = s.open; return; }
+    was.at = list->target; if (s.q.isNotEmpty() && was.q.isNotEmpty() && s.pack == was.pack) { was = s; return; }                     // typing a word is one step, not one for every letter
+    path.resize ((size_t) here + 1); path.push_back (s); if (path.size() > 100) path.erase (path.begin()); here = (int) path.size() - 1;
+}
+void MainView::go (int by)
+{
+    if (dragging) return; if (pop->isVisible()) { if (by < 0) openPop ({}); return; } if (here < 0) return; if (editing.isNotEmpty()) side->finish(); path[(size_t) here].at = list->target; path[(size_t) here].open = where.open;
+    auto still = [this] (const Step& s) { bool known = s.kind.isEmpty() || s.kind == "Fav" || s.kind == "Bad" || prefs.folder (s.kind) != nullptr; for (auto& k : kinds()) known = known || s.kind == k.id; return known && (s.pack.isEmpty() || where.all->packs.contains (s.pack)) && (s.kit.isEmpty() || where.findGroup (s.kit) >= 0); };
+    for (int i = here + by; i >= 0 && i < (int) path.size(); i += by)
+    {
+        const Step s = path[(size_t) i]; if (! still (s)) continue;                     // a folder or pack that is gone is skipped
+        travelling = true; here = i; where.pack = s.pack; where.kind = s.kind; where.word = s.word; where.sub = s.sub; where.kit = s.kit; where.q = s.q; where.open = where.all->find (s.open) >= 0 ? s.open : String(); changed(); travelling = false;
+        subsNow = subsWant; arrange(); list->target = s.at; list->pos = s.at; list->settle(); list->repaint(); grabKeyboardFocus(); return;
+    }
 }
 
 void MainView::changeListenerCallback (ChangeBroadcaster* c)
 {
+    if (c == &setup.shared.updater) { side->clampScroll(); side->repaint(); if (pop->isVisible()) { pop->layout(); pop->repaint(); } return; }
     if (c == &library) { if (library.get() != where.all) takeSounds(); else { list->repaint(); if (pop->isVisible()) pop->repaint(); } return; }
     ++where.stamp; library.setFolders (prefs.roots); player.setVolume ((float) prefs.volume / 100.0f); const auto r = editing; side->clampScroll(); changed(); if (r.isNotEmpty()) side->edit();
 }
@@ -608,6 +659,7 @@ bool MainView::keyPressed (const KeyPress& k)
 {
     const int c = k.getKeyCode(); const bool cmd = k.getModifiers().isCommandDown(); if (c == KeyPress::escapeKey) { if (pop->isVisible()) { openPop ({}); return true; } if (where.q.isNotEmpty()) { top->clear(); return true; } return false; } if (pop->isVisible()) return false;
     if (cmd && (c == 'f' || c == 'F')) { top->box.grabKeyboardFocus(); top->box.selectAll(); return true; } if (cmd) return false;
+    if (k.getModifiers().isAltDown()) { if (c == KeyPress::leftKey || c == KeyPress::rightKey) { go (c == KeyPress::leftKey ? -1 : 1); return true; } return false; }
     if (c == KeyPress::downKey) move (1); else if (c == KeyPress::upKey) move (-1); else if (c == KeyPress::pageDownKey) move (8); else if (c == KeyPress::pageUpKey) move (-8); else if (c == KeyPress::homeKey) move (-1000000); else if (c == KeyPress::endKey) move (1000000); else if (c == KeyPress::spaceKey || c == KeyPress::returnKey) flip(); else if (c == 'f' || c == 'F') { if (selected != nullptr) star (selected->id); }
     else if ((c == KeyPress::rightKey || c == KeyPress::leftKey) && selected != nullptr && selected->parts > 0 && where.canFold()) { if ((c == KeyPress::rightKey) != (where.open == selected->id)) fold (selected->id); } else return false; return true;
 }

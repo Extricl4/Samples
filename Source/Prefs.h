@@ -16,7 +16,7 @@ public:
     Folder* folder (const juce::String& id);
 
     bool autoPlay = true, keepGoing = false, repeat = false, matchTempo = false, showWaves = true;
-    double tempo = 140; int pitch = 0, volume = 80; juce::String instrument = "piano", window, audio;
+    double tempo = 140; int pitch = 0, volume = 80; juce::String instrument = "piano", window, audio, app;     // app: where the app was last started from
 
     bool first = false;                            // nothing was ever saved before
     void changed();                                // call after changing anything above

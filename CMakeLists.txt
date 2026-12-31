@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(ObsidianSamples VERSION 1.0.0 LANGUAGES C CXX)
+# GitHub numbers its builds. The app shows 1.<number> and offers any higher one as an update; 0 is a build of your own.
+set(OBS_BUILD 0 CACHE STRING "Number of this build")
+project(ObsidianSamples VERSION 1.${OBS_BUILD}.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,7 +57,8 @@ juce_add_binary_data(ObsData HEADER_NAME BinaryData.h NAMESPACE BinaryData SOURC
     Resources/fonts/Figtree-SemiBold.ttf
     Resources/fonts/Figtree-Bold.ttf)
 
-set(OBS_ENGINE Source/Library.cpp Source/Prefs.cpp Source/Player.cpp Source/Browse.cpp)
+set(OBS_ENGINE Source/Library.cpp Source/Prefs.cpp Source/Player.cpp Source/Browse.cpp Source/Updater.cpp)
+set_source_files_properties(Source/Updater.cpp PROPERTIES COMPILE_DEFINITIONS OBS_BUILD=${OBS_BUILD})
 target_sources(ObsidianSamples PRIVATE ${OBS_ENGINE} Source/Look.cpp Source/MainView.cpp Source/Plugin.cpp Source/Standalone.cpp)
 target_include_directories(ObsidianSamples PRIVATE Source)
 
@@ -64,7 +67,7 @@ set(OBS_DEFS JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUC
 target_compile_definitions(ObsidianSamples PUBLIC ${OBS_DEFS} JUCE_MODAL_LOOPS_PERMITTED=0 JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1 JUCE_ASIO=1 JUCE_WASAPI=1 JUCE_DIRECTSOUND=1)
 
 target_link_libraries(ObsidianSamples
-    PRIVATE ObsData obs_stretch juce::juce_audio_utils juce::juce_dsp juce::juce_javascript
+    PRIVATE ObsData obs_stretch juce::juce_audio_utils juce::juce_dsp juce::juce_cryptography juce::juce_javascript
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 if(OBS_TESTS)
@@ -73,7 +76,7 @@ if(OBS_TESTS)
     target_sources(obs_tests PRIVATE tests/Tests.cpp ${OBS_ENGINE})
     target_include_directories(obs_tests PRIVATE Source)
     target_compile_definitions(obs_tests PRIVATE ${OBS_DEFS})
-    target_link_libraries(obs_tests PRIVATE ObsData obs_stretch juce::juce_audio_utils juce::juce_dsp juce::juce_javascript PUBLIC juce::juce_recommended_config_flags)
+    target_link_libraries(obs_tests PRIVATE ObsData obs_stretch juce::juce_audio_utils juce::juce_dsp juce::juce_cryptography juce::juce_javascript PUBLIC juce::juce_recommended_config_flags)
 
     # the whole window: pictures of it, and a robot that clicks through everything
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/Source/MainView.cpp)
@@ -81,6 +84,6 @@ if(OBS_TESTS)
     target_sources(obs_screens PRIVATE tests/Screens.cpp ${OBS_ENGINE} Source/Look.cpp)
     target_include_directories(obs_screens PRIVATE Source)
     target_compile_definitions(obs_screens PRIVATE ${OBS_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
-    target_link_libraries(obs_screens PRIVATE ObsData obs_stretch juce::juce_audio_utils juce::juce_dsp juce::juce_javascript PUBLIC juce::juce_recommended_config_flags)
+    target_link_libraries(obs_screens PRIVATE ObsData obs_stretch juce::juce_audio_utils juce::juce_dsp juce::juce_cryptography juce::juce_javascript PUBLIC juce::juce_recommended_config_flags)
     endif()
 endif()
