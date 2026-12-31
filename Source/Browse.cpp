@@ -7,11 +7,11 @@ const std::vector<Kind>& kinds()
         { "Fav", "Favourites", {} },
         { "Drums", "Drums", { "Kicks", "Snares", "Claps", "Hats", "Cymbals", "Percussion", "Fills", "Loops" } },
         { "Bass", "Bass", { "808s", "Bass", "Growls" } },
-        { "Melody", "Melodies", { "Full melodies", "Piano", "Bells", "Strings", "Flutes", "Synths", "Plucks", "Chords", "Asian" } },
+        { "Melody", "Melodies", { "Full melodies", "Piano", "Bells", "Strings", "Flutes & brass", "Synths", "Plucks", "Chords", "Asian" } },
         { "Guitar", "Guitars", { "Heavy", "Light", "Leads", "Grooves", "Single notes", "Noises", "Other" } },
         { "Vocal", "Vocals", { "Singing", "Loops", "Shouts", "Choirs" } },
-        { "Texture", "Pads", { "Pads", "Textures", "Nature", "Vinyl" } },
-        { "FX", "Effects", { "Going up", "Going down", "Sweeps", "Impacts", "Accents", "Glitches", "Other" } },
+        { "Texture", "Pads & drones", { "Pads", "Drones", "Atmospheres", "Textures", "Nature", "Foley", "Vinyl" } },
+        { "FX", "Effects", { "Going up", "Going down", "Sweeps", "Impacts", "Braams", "Loops", "Accents", "Glitches", "Abstract", "Other" } },
         { "MIDI", "MIDI", { "Melodies", "Chords", "Bass", "Drums", "Songs", "Moods", "Styles" } },
         { "More", "More", { "Full tracks", "Serum presets", "Other" } } };
     return k;
@@ -19,7 +19,7 @@ const std::vector<Kind>& kinds()
 // a heading that makes sense by itself, where many kinds are in one list
 static String heading (const Sound& s)
 {
-    const String& p = s.pill; const String k = s.tile; if (k == "MIDI") return "MIDI " + p.toLowerCase(); if (p == "Other") return k == "More" ? p : "Other " + kindName (k).toLowerCase(); if (p == "Loops") return k == "Vocal" ? "Vocal loops" : "Drum loops"; if (p == "Fills") return "Drum fills";
+    const String& p = s.pill; const String k = s.tile; if (k == "MIDI") return "MIDI " + p.toLowerCase(); if (p == "Other") return k == "More" ? p : "Other " + kindName (k).toLowerCase(); if (p == "Loops") return k == "Vocal" ? "Vocal loops" : k == "FX" ? "Effect loops" : "Drum loops"; if (p == "Abstract") return "Abstract effects"; if (p == "Fills") return "Drum fills";
     if (k == "Guitar") return p == "Heavy" || p == "Light" ? p + " guitars" : "Guitar " + (p == "Single notes" ? String ("notes") : p.toLowerCase()); if (k == "FX" && p.startsWith ("Going")) return "Effects " + p.toLowerCase(); return p;
 }
 String kindName (const String& id) { for (auto& k : kinds()) if (id == k.id) return k.name; return id; }

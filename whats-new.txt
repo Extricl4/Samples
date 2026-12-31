@@ -1,3 +1,3 @@
-Updates by itself: when a new version is ready, a button shows up at the bottom left.
-The side buttons on your mouse go back and forward, and the list is right where you left it.
-Alt + Left and Alt + Right do the same.
+Your Ghosthack packs are sorted: clear names, BPM and key, and in the right sections.
+New sections: Drones, Atmospheres, Foley, Braams, Abstract, and Loops with ticking and pulses.
+Wrong keys in Cinematic Orchestra are corrected, checked by listening to every loop and chord.

@@ -3,6 +3,9 @@
 #include "../Source/Prefs.h"
 #include "../Source/Player.h"
 #include "../Source/Updater.h"
+#include "../Source/Browse.h"
+#include "BinaryData.h"
+#include <juce_javascript/juce_javascript.h>
 #include "Made.h"
 #include "Web.h"
 #include <iostream>
@@ -125,6 +128,13 @@ static void testLibrary (const File& dir, const File& tmp)
       const auto extra = dir.getChildFile ("Zz New Pack/Kicks/ZNP_Kick_Test.wav"); writeWav (extra.getParentDirectory(), extra.getFileName(), 16, false, 1, 44100, 0.2, 60); l.lookAgain(); Thread::sleep (50); wait (l); check (l.get()->sounds.size() == n + 1, "a new file appears"); extra.getParentDirectory().getParentDirectory().deleteRecursively(); l.lookAgain(); Thread::sleep (50); wait (l); check (l.get()->sounds.size() == n, "and goes away again"); }
 }
 
+// the app's list of categories has to be the one the sorting uses
+static void testKinds()
+{
+    say ("Categories"); JavascriptEngine js; js.execute (String::fromUTF8 (BinaryData::Sort_js, BinaryData::Sort_jsSize)); const var v = JSON::parse (js.evaluate ("tiles()").toString()); check (v.size() == (int) kinds().size(), "as many categories: " + String (v.size()) + " " + String ((int) kinds().size()));
+    for (int i = 0; i < v.size(); ++i) { const var t = v[i]; bool found = false; for (auto& k : kinds()) if (t[0].toString() == k.id) { found = true; check (t[1].toString() == k.name, "same name for " + String (k.id)); StringArray a, b; for (int n = 0; n < t[2].size(); ++n) a.add (t[2][n].toString()); for (auto* w : k.words) b.add (w); check (a == b, "same sub categories in " + String (k.name) + ": " + a.joinIntoString (", ") + " | " + b.joinIntoString (", ")); } check (found, "the app knows " + t[0].toString()); }
+}
+
 static void testPrefs()
 {
     say ("Favourites and folders"); Library::dataFolder().getChildFile ("settings.json").deleteFile(); { Prefs p; p.setFav ("a/b.wav", true); p.setFav ("p|Pack", true); p.folders.push_back ({ "f1", "My beat", { "a/b.wav", "c.wav" } }); p.tempo = 97.5; p.roots.add ("/x"); p.changed(); p.saveNow(); }
@@ -154,10 +164,34 @@ static void testUpdates (const File& tmp)
     { const File a = home.getChildFile ("a.txt"), b = home.getChildFile ("sub/b.txt"); a.replaceWithText ("A"); check (U::swap (a, b) && text (b) == "A", "a file into a new folder"); a.replaceWithText ("AA"); check (U::swap (a, b) && text (b) == "AA", "and over the old one"); check (! U::swap (home.getChildFile ("none"), b) && text (b) == "AA", "a missing file changes nothing"); }
 }
 
+// packs from Ghosthack have their own way of writing names; and one pack's wrong keys are put right
+static void testGhosthack (const File& tmp)
+{
+    say ("Ghosthack names"); const File dir = tmp.getChildFile ("Ghosthack"); struct X { const char *file, *name, *tile, *pill, *key; int bpm; }; const X want[] {
+        { "Ghosthack - Cinematic Essentials - Braams Vol. 2/Braams/Ghosthack-CE_Braaam_Key A#_Annihilate.wav", "Braam Annihilate", "FX", "Braams", "A#", 0 },
+        { "Ghosthack - Cinematic Essentials - Drones Vol. 2/Drones/Ghosthack-CE_Drone_Apocalypse_Key Atonal.wav", "Drone Apocalypse", "Texture", "Drones", "", 0 },
+        { "Ghosthack - Cinematic Essentials - Risers/Long/Ghosthack-CE_Riser_Black Hole.wav", "Riser Black Hole", "FX", "Going up", "", 0 },
+        { "Ghosthack - Tension SFX Volume 2/Loops/Pulse Loops/Ghosthack-TSFX2_Pulse Loop_120_Compulsion_F.wav", "Pulse loop Compulsion", "FX", "Loops", "F", 120 },
+        { "Ghosthack - Tension SFX Volume 2/One Shots/Synth SFX/Ghosthack-TSFX2_Synth_Emission_C(2).wav", "Synth Emission", "FX", "Abstract", "C", 0 },
+        { "Ghosthack - Tension SFX Volume 2/One Shots/Atmospheres/Ghosthack-TSFX2_Atmosphere_Break Down_C.wav", "Atmosphere Break Down", "Texture", "Atmospheres", "C", 0 },
+        { "Ghosthack - Trepidation Dark Horror FX/Loops (Bonus)/120_Dark Tension_F Minor_2.wav", "Dark Tension 2", "FX", "Loops", "Fm", 120 },
+        { "Ghosthack - Trepidation Dark Horror FX/Tonal Drones/Rythmic Drone_C.wav", "Rhythmic Drone", "Texture", "Drones", "C", 0 },
+        { "Ghosthack - Trepidation Dark Horror FX/Foley Ambience/Ambient Foley/Ambient Foley (12).wav", "Foley 12", "Texture", "Foley", "", 0 },
+        { "Ghosthack - Cinematic Orchestra/Loops/Harp/GH_FS_Harp_ 10_120_Abmajor_Harp.wav", "Harp 10", "Melody", "Strings", "G#", 120 },
+        { "Ghosthack - Cinematic Orchestra/Loops/Strings/GH_FS_Strings_ 33_120_Cm_Strings-1.wav", "Strings 33 (2)", "Melody", "Strings", "Em", 120 },
+        { "Ghosthack - Cinematic Orchestra/One Hits/Piano/GH_FS_Piano One Hits_ 10_Dm6.wav", "Piano chord 10 C#m6", "Melody", "Piano", "C#m", 0 },
+        { "Ghosthack - Cinematic Orchestra/One Hits/Guitar/GH_FS_Guitar One Hits_ 2_cma713.wav", "Guitar chord 2 Cmaj7/13", "Guitar", "Single notes", "C", 0 },
+        { "Ghosthack - Cinematic Orchestra/Song Kits/Song Kit 05 - 140BPM Ebmaj/#GS_FS_ 140_Ebmaj_FULL TRACK.wav", "Orchestra song 5", "More", "Full tracks", "G#m", 140 },
+        { "Ghosthack - Cinematic Orchestra/Song Kits/Song Kit 05 - 140BPM Ebmaj/GS_FS_ 140_Ebmaj_Brass-1.wav", "Orchestra song 5 Brass 2", "Melody", "Flutes & brass", "G#m", 140 } };
+    for (auto& x : want) { const String f (x.file); writeWav (dir.getChildFile (f.upToLastOccurrenceOf ("/", false, false)), f.fromLastOccurrenceOf ("/", false, false), 24, false, 2, 48000, x.bpm == 120 ? 2.0 : 0.3, 200); } dir.getChildFile ("Ghosthack - Cinematic Orchestra/License.txt").replaceWithText ("x");
+    auto look = [&] (const String& root, const String& from) { auto c = Library::scanNow ({ root }); check (c != nullptr && c->sounds.size() == (size_t) numElementsInArray (want), "all of them, " + from); if (c == nullptr) return; for (auto& x : want) { const String file = String (x.file).fromLastOccurrenceOf ("/", false, false); bool found = false; for (auto& s : c->sounds) if (s->file.getFileName() == file) { found = true; const String key = s->key; check (s->title == x.name && s->tile == x.tile && s->pill == x.pill && key == x.key && roundToInt (s->bpm) == x.bpm, from + ": " + file + " -> " + s->title + " | " + s->tile + " / " + s->pill + " | " + String (s->bpm) + " " + key); } check (found, "found " + file); } check (c->packs.size() == 6, "six packs, " + from + ": " + c->packs.joinIntoString (", ")); };
+    look (dir.getFullPathName(), "the folder itself"); const File up = tmp.getChildFile ("Everything"); up.createDirectory(); dir.moveFileTo (up.getChildFile ("Ghosthack")); look (up.getFullPathName(), "a folder above it"); up.deleteRecursively();
+}
+
 int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI gui; const File tmp = File::getSpecialLocation (File::tempDirectory).getNonexistentChildFile ("obsidian samples test", {}); tmp.createDirectory(); StringArray args (argv + 1, argc - 1); const bool all = ! args.contains ("folder"); if (args[0] == "make") { const File f = File::getCurrentWorkingDirectory().getChildFile (args[1]); say ("made " + String (made::library (f)) + " sounds in " + f.getFullPathName()); return 0; }
-    if (all) { testReading (tmp); testPlayer (tmp); testPrefs(); testUpdates (tmp); }
+    if (all) { testReading (tmp); testPlayer (tmp); testPrefs(); testKinds(); testUpdates (tmp); testGhosthack (tmp); }
     // a small pack made here, with a wrong tempo in one name
     const File made = tmp.getChildFile ("Samples"); for (auto n : { "Test Kit/Kicks/TK_Kick_01.wav", "Test Kit/Snares/TK_Snare_Hard.wav", "Test Kit/808s/TK_808_Deep_C.wav" }) writeWav (made, n, 24, false, 2, 44100, 0.6, 80); writeWav (made, "Test Kit/Melody Loops/TK_Night_140BPM_Amin.wav", 16, false, 2, 44100, 240.0 / 140 * 4, 220); writeWav (made, "Test Kit/Melody Loops/TK_Wrong_90BPM_C#min.wav", 16, false, 2, 44100, 240.0 / 89 * 8, 220); writeMidi (made, "Test Kit/MIDI/TK_Chords_120BPM_Dmin.mid", 120, 16); made.getChildFile ("Test Kit/Broken/TK_Broken.wav").create(); made.getChildFile ("Test Kit/readme.txt").replaceWithText ("hello");
     if (all)
